@@ -60,7 +60,6 @@ export default function RegisterPage() {
       navigate(returnTo || defaultRoute, { replace: true });
     } catch (error) {
       const apiError = error as ApiError;
-      // Email đã tồn tại hiển thị tại trường email; lỗi khác hiển thị chung.
       if (apiError.errorCode === 'EMAIL_ALREADY_EXISTS') {
         setErrors({ email: apiError.message || 'Email đã tồn tại.' });
       } else {
@@ -72,30 +71,30 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="w-full rounded-[24px] bg-[#0C101CEE] border border-[#7887BE33] p-8 backdrop-blur-[18px] shadow-[0_18px_38px_rgba(0,0,0,0.6)] flex flex-col gap-6">
+    <div className="w-full rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-sm flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-2xl font-bold text-white">Đăng Ký Tài Khoản</h1>
-        <p className="text-sm text-[#94A3B8]">
-          Tạo tài khoản để nhận ưu đãi và bảo hành tự động
+        <h1 className="text-2xl font-extrabold text-slate-900">Đăng ký tài khoản</h1>
+        <p className="text-sm text-slate-600">
+          Tạo tài khoản để mua kênh TikTok và đặt đơn buff tương tác
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-mono text-[#566079] uppercase tracking-wider">
-            HỌ VÀ TÊN
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            Họ và tên
           </label>
           <Input
             placeholder="Nguyễn Văn A"
             value={formData.displayName}
             onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
           />
-          {errors.displayName && <span className="text-xs text-[#FF5C5C]">{errors.displayName}</span>}
+          {errors.displayName && <span className="text-xs font-medium text-rose-600">{errors.displayName}</span>}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-mono text-[#566079] uppercase tracking-wider">
-            EMAIL
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            Email
           </label>
           <Input
             type="email"
@@ -103,12 +102,12 @@ export default function RegisterPage() {
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           />
-          {errors.email && <span className="text-xs text-[#FF5C5C]">{errors.email}</span>}
+          {errors.email && <span className="text-xs font-medium text-rose-600">{errors.email}</span>}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-mono text-[#566079] uppercase tracking-wider">
-            MẬT KHẨU
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            Mật khẩu
           </label>
           <Input
             type="password"
@@ -116,12 +115,12 @@ export default function RegisterPage() {
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
           />
-          {errors.password && <span className="text-xs text-[#FF5C5C]">{errors.password}</span>}
+          {errors.password && <span className="text-xs font-medium text-rose-600">{errors.password}</span>}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-mono text-[#566079] uppercase tracking-wider">
-            XÁC NHẬN MẬT KHẨU
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            Xác nhận mật khẩu
           </label>
           <Input
             type="password"
@@ -130,18 +129,18 @@ export default function RegisterPage() {
             onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
           />
           {errors.confirmPassword && (
-            <span className="text-xs text-[#FF5C5C]">{errors.confirmPassword}</span>
+            <span className="text-xs font-medium text-rose-600">{errors.confirmPassword}</span>
           )}
         </div>
 
         <Button type="submit" size="lg" variant="primary" className="w-full mt-2" disabled={loading}>
-          {loading ? 'Đang tạo tài khoản...' : 'Đăng Ký Ngay'}
+          {loading ? 'Đang tạo tài khoản...' : 'Đăng ký ngay'}
         </Button>
       </form>
 
-      <div className="text-center text-xs text-[#94A3B8] pt-4 border-t border-white/5">
+      <div className="text-center text-xs text-slate-600 pt-4 border-t border-slate-100">
         Đã có tài khoản?{' '}
-        <Link to={APP_CONSTANTS.ROUTES.LOGIN} className="text-[#0EA5FF] font-semibold hover:underline">
+        <Link to={APP_CONSTANTS.ROUTES.LOGIN} className="text-emerald-700 font-bold hover:underline">
           Đăng nhập ngay
         </Link>
       </div>

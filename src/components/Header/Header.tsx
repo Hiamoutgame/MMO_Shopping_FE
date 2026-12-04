@@ -1,6 +1,6 @@
-
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { List, ShoppingCart, Storefront, X } from '@phosphor-icons/react';
 import { APP_CONSTANTS, FEATURE_FLAGS } from '../../common/const/app';
 import { useCartStore } from '../../common/stores/useCartStore';
 import { useAuthStore } from '../../common/stores/useAuthStore';
@@ -18,10 +18,9 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks = [
-    { label: 'Sản phẩm', path: APP_CONSTANTS.ROUTES.PRODUCTS },
-    { label: 'Giỏ hàng', path: APP_CONSTANTS.ROUTES.CART },
-    ...(isAuthenticated ? [{ label: 'Ví', path: APP_CONSTANTS.ROUTES.WALLET }] : []),
-    { label: 'Chung sức', path: APP_CONSTANTS.ROUTES.CHUNG_SUC },
+    { label: 'Sàn kênh TikTok', path: APP_CONSTANTS.ROUTES.PRODUCTS },
+    { label: 'Buff tương tác', path: APP_CONSTANTS.ROUTES.BUFF },
+    ...(isAuthenticated ? [{ label: 'Ví của tôi', path: APP_CONSTANTS.ROUTES.WALLET }] : []),
     { label: 'Chính sách', path: APP_CONSTANTS.ROUTES.POLICY },
     { label: 'Liên hệ', path: APP_CONSTANTS.ROUTES.CONTACT },
     ...(FEATURE_FLAGS.CASHBACK ? [{ label: 'Hoàn phí', path: APP_CONSTANTS.ROUTES.CASHBACK }] : []),
@@ -39,16 +38,19 @@ export function Header() {
   };
 
   return (
-    <header className="w-full flex justify-center py-6 bg-[#07080D] sticky top-0 z-50">
-      <div className="relative w-[calc(100%-2rem)] max-w-[1200px] min-h-16 bg-[#0B1020CC] backdrop-blur-[18px] rounded-[32px] border border-white/10 shadow-[0_14px_30px_rgba(0,0,0,0.5)] flex items-center justify-between gap-4 px-4 sm:px-5">
-
+    <header className="sticky top-0 z-50 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Left: Brand */}
-        <Link to={APP_CONSTANTS.ROUTES.HOME} className="flex items-center gap-3 shrink-0 group">
-          <div className="w-8 h-8 rounded-[10px] bg-gradient-to-r from-[#0EA5FF] to-[#7C3DFF] shadow-lg flex items-center justify-center group-hover:scale-105 transition-transform" />
-          <span className="font-bold text-[15px] text-[#F8FAFC]">Chợ Tài Khoản AI</span>
+        <Link to={APP_CONSTANTS.ROUTES.HOME} className="flex items-center gap-2.5 shrink-0 group">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs transition-transform group-hover:scale-105">
+            <Storefront size={20} weight="duotone" />
+          </div>
+          <span className="text-base font-extrabold tracking-tight text-slate-900">
+            MMO Shopping
+          </span>
         </Link>
 
-        {/* Center: Nav */}
+        {/* Center: Single-line Desktop Nav */}
         <nav className="hidden lg:flex items-center gap-1">
           {navLinks.map((link) => (
             <NavLink
@@ -56,10 +58,10 @@ export function Header() {
               to={link.path}
               className={({ isActive }) =>
                 cn(
-                  'px-3.5 py-2 rounded-[18px] text-[13px] transition-colors',
+                  'whitespace-nowrap px-3.5 py-2 rounded-full text-sm transition-colors',
                   isActive
-                    ? 'bg-[#162033CC] text-[#F8FAFC] font-bold'
-                    : 'text-[#94A3B8] font-medium hover:text-[#DCE4F8]'
+                    ? 'bg-emerald-50 text-emerald-700 font-bold'
+                    : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-100'
                 )
               }
             >
@@ -69,61 +71,117 @@ export function Header() {
         </nav>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button type="button" aria-label="Mở điều hướng" aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)} className="flex h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-white/10 bg-[#0C101EEE] text-[#DCE4F8] lg:hidden">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-          <Link aria-label="Giỏ hàng" to={APP_CONSTANTS.ROUTES.CART} className="relative flex items-center justify-center w-[42px] h-[42px] bg-[#0C101CEE] border border-white/10 rounded-[14px] hover:bg-white/5 transition-colors">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DCE4F8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-              {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center bg-[#0EA5FF] text-white text-[10px] font-bold rounded-full shadow-lg">
-                  {totalItems}
-                </span>
-              )}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            aria-label="Giỏ hàng"
+            to={APP_CONSTANTS.ROUTES.CART}
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ShoppingCart size={18} weight="regular" />
+            {totalItems > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white shadow-xs">
+                {totalItems}
+              </span>
+            )}
           </Link>
+
           {isAuthenticated ? (
             <>
-              <span className="hidden sm:block max-w-[140px] truncate text-[13px] font-medium text-[#DCE4F8]">
+              <span className="hidden sm:block max-w-[140px] truncate text-sm font-semibold text-slate-700">
                 {user?.displayName || user?.email}
               </span>
               {user?.role === 'admin' && (
                 <Link className="hidden sm:block" to={APP_CONSTANTS.ROUTES.ADMIN}>
-                  <Button variant="secondary" className="h-[42px] px-4 rounded-[14px]">
+                  <Button variant="secondary" size="sm">
                     Admin
                   </Button>
                 </Link>
               )}
-              <Button variant="secondary" onClick={handleLogout} className="h-[42px] px-4 rounded-[14px]">
+              <Button variant="secondary" size="sm" onClick={handleLogout} className="hidden sm:inline-flex">
                 Đăng xuất
               </Button>
             </>
           ) : (
             <>
               <Link className="hidden sm:block" to={APP_CONSTANTS.ROUTES.LOGIN}>
-                <Button variant="secondary" className="h-[42px] px-4 rounded-[14px]">
+                <Button variant="secondary" size="sm">
                   Đăng nhập
                 </Button>
               </Link>
               <Link className="hidden sm:block" to={APP_CONSTANTS.ROUTES.REGISTER}>
-                <Button variant="primary" className="h-[42px] px-4 rounded-[14px]">
+                <Button variant="primary" size="sm">
                   Đăng ký
                 </Button>
               </Link>
             </>
           )}
+
+          <button
+            type="button"
+            aria-label="Mở điều hướng"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((value) => !value)}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 lg:hidden"
+          >
+            {mobileOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
+          </button>
         </div>
-        {mobileOpen && (
-          <nav className="absolute left-0 right-0 top-[72px] grid gap-1 rounded-2xl border border-white/10 bg-[#0B1020F5] p-3 shadow-[0_18px_38px_#00000099] lg:hidden">
+      </div>
+
+      {/* Mobile Dropdown */}
+      {mobileOpen && (
+        <div className="border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden">
+          <nav className="grid gap-1">
             {navLinks.map((link) => (
-              <NavLink key={link.path} to={link.path} onClick={() => setMobileOpen(false)} className={({ isActive }) => cn('rounded-xl px-4 py-3 text-sm font-semibold', isActive ? 'bg-[#162033] text-white' : 'text-[#94A3B8] hover:bg-white/5 hover:text-white')}>{link.label}</NavLink>
+              <NavLink
+                key={link.path}
+                to={link.path}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+                    isActive
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  )
+                }
+              >
+                {link.label}
+              </NavLink>
             ))}
           </nav>
-        )}
-      </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 sm:hidden">
+            {isAuthenticated ? (
+              <>
+                {user?.role === 'admin' && (
+                  <Link to={APP_CONSTANTS.ROUTES.ADMIN} onClick={() => setMobileOpen(false)}>
+                    <Button variant="secondary" size="sm">Admin</Button>
+                  </Link>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    handleLogout();
+                  }}
+                >
+                  Đăng xuất
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link to={APP_CONSTANTS.ROUTES.LOGIN} onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" size="sm">Đăng nhập</Button>
+                </Link>
+                <Link to={APP_CONSTANTS.ROUTES.REGISTER} onClick={() => setMobileOpen(false)}>
+                  <Button variant="primary" size="sm">Đăng ký</Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

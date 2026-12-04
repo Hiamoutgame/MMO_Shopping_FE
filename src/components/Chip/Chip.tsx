@@ -6,23 +6,31 @@ export interface ChipProps extends React.HTMLAttributes<HTMLDivElement> {
   dot?: boolean;
 }
 
-export function Chip({ status = 'online', dot = true, className, children, ...props }: ChipProps) {
+export function Chip({ status = 'online', dot = false, className, children, ...props }: ChipProps) {
+  const badgeStyle = {
+    online: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    offline: 'bg-amber-50 border-amber-200 text-amber-700',
+    out_of_stock: 'bg-rose-50 border-rose-200 text-rose-700',
+    default: 'bg-slate-100 border-slate-200 text-slate-700',
+  };
+
   const dotColor = {
-    online: 'bg-[#35FFB1] shadow-[0_0_8px_#35FFB1]',
-    offline: 'bg-[#6F7895]',
-    out_of_stock: 'bg-[#FF5C5C] shadow-[0_0_8px_#FF5C5C]',
-    default: 'bg-[#0EA5FF]',
+    online: 'bg-emerald-500',
+    offline: 'bg-amber-500',
+    out_of_stock: 'bg-rose-500',
+    default: 'bg-slate-500',
   };
 
   return (
     <div
       className={cn(
-        'inline-flex self-start items-center gap-2 px-3 py-1.5 rounded-full bg-[#101521E6] border border-white/10 text-xs font-semibold font-mono tracking-wider uppercase text-[#DCE4F8]',
+        'inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold tracking-wide',
+        badgeStyle[status],
         className
       )}
       {...props}
     >
-      {dot && <span className={cn('w-2 h-2 rounded-full', dotColor[status])} />}
+      {dot && <span className={cn('w-1.5 h-1.5 rounded-full', dotColor[status])} />}
       {children}
     </div>
   );

@@ -10,15 +10,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="relative flex items-center w-full">
         {icon && (
-          <div className="absolute left-4 pointer-events-none text-[#94A3B8] flex items-center justify-center">
+          <div className="absolute left-3.5 pointer-events-none text-slate-400 flex items-center justify-center">
             {icon}
           </div>
         )}
         <input
           ref={ref}
           className={cn(
-            'w-full h-11 bg-[#0C101CEE] border border-white/10 rounded-[14px] px-4 text-sm text-[#F8FAFC] placeholder-[#566079] outline-none transition-all duration-200 focus:border-[#0EA5FF] focus:ring-1 focus:ring-[#0EA5FF]/30',
-            icon && 'pl-11',
+            'w-full h-11 bg-white border border-slate-200 rounded-xl px-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-150 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15',
+            icon && 'pl-10',
             className
           )}
           {...props}

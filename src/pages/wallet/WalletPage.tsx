@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowsClockwise, CheckCircle } from '@phosphor-icons/react';
 import { walletApi } from '../../common/apis/walletApi';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import type { ApiError, PaginatedResponse } from '../../common/models/common';
@@ -12,6 +13,7 @@ import { Button } from '../../components/Button/Button';
 import { PageContainer } from '../../components/PageContainer/PageContainer';
 import { Pagination } from '../../components/Pagination/Pagination';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge/StatusBadge';
+import { cn } from '../../common/libs/cn';
 
 const PRESET_AMOUNTS = [10000, 50000, 100000, 200000, 500000, 1000000];
 const POLL_INTERVAL_MS = 4000;
@@ -55,15 +57,15 @@ function CopyField({ label, value, mono = true }: { label: string; value: string
     }
   };
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#07080D] px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5">
       <div className="min-w-0">
-        <p className="text-[11px] uppercase tracking-wider text-[#566079]">{label}</p>
-        <p className={`truncate text-[14px] font-bold text-white ${mono ? 'font-mono' : ''}`}>{value}</p>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+        <p className={`truncate text-sm font-bold text-slate-900 ${mono ? 'font-mono' : ''}`}>{value}</p>
       </div>
       <button
         type="button"
         onClick={() => void copy()}
-        className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1 text-[12px] font-semibold text-[#0EA5FF] hover:bg-white/5"
+        className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
       >
         {copied ? 'Đã chép' : 'Sao chép'}
       </button>
@@ -77,11 +79,11 @@ function DepositPanel({ deposit, onClose }: { deposit: DepositDto; onClose: () =
 
   if (deposit.status === 'SUCCEEDED') {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#35FFB1]/30 bg-[#071B1C] p-8 text-center">
-        <span className="text-4xl">✓</span>
-        <h3 className="text-xl font-extrabold text-white">Nạp tiền thành công</h3>
-        <p className="text-[#94A3B8]">
-          Đã cộng <b className="text-[#35FFB1]">{formatCurrency(deposit.amount)}</b> vào ví
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+        <CheckCircle size={40} weight="fill" className="text-emerald-600" />
+        <h3 className="text-xl font-extrabold text-slate-900">Nạp tiền thành công</h3>
+        <p className="text-sm text-slate-700">
+          Đã cộng <b className="text-emerald-700">{formatCurrency(deposit.amount)}</b> vào ví
           (mã {deposit.paymentCode}).
         </p>
         <Button variant="secondary" onClick={onClose}>
@@ -95,22 +97,22 @@ function DepositPanel({ deposit, onClose }: { deposit: DepositDto; onClose: () =
   const expired = deposit.isExpired || countdown?.remaining === 0;
 
   return (
-    <div className="grid gap-5 rounded-2xl border border-white/10 bg-[#0C101EEE] p-5 md:grid-cols-[260px_1fr]">
+    <div className="grid gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:grid-cols-[260px_1fr]">
       <div className="flex flex-col items-center gap-3">
-        <div className="rounded-2xl bg-white p-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
           <img
             src={instructions.qrImageUrl}
             alt={`QR chuyển khoản ${instructions.transferContent}`}
             className="h-[220px] w-[220px] object-contain"
           />
         </div>
-        <p className="text-center text-[12px] text-[#94A3B8]">
+        <p className="text-center text-xs text-slate-500">
           Mở app ngân hàng, quét mã QR để tự điền đúng số tiền và nội dung.
         </p>
       </div>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-white">Chuyển khoản để nạp ví</h3>
+          <h3 className="text-lg font-extrabold text-slate-900">Chuyển khoản để nạp ví</h3>
           {expired ? (
             <StatusBadge tone="gray" label="QR đã hết hạn" />
           ) : (
@@ -124,13 +126,13 @@ function DepositPanel({ deposit, onClose }: { deposit: DepositDto; onClose: () =
         )}
         <CopyField label="Số tiền" value={instructions.amount} />
         <CopyField label="Nội dung chuyển khoản (bắt buộc)" value={instructions.transferContent} />
-        <div className="rounded-xl border border-[#FACC15]/30 bg-[#FACC15]/5 px-3 py-2.5 text-[13px] text-[#FDE68A]">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
           Ghi <b>đúng nội dung {instructions.transferContent}</b>. Sai nội dung, hệ thống không tự
           cộng tiền được và phải chờ admin đối soát. Chuyển sau khi QR hết hạn vẫn được ghi nhận.
         </div>
-        <div className="flex items-center gap-2 text-[13px] text-[#94A3B8]">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#0EA5FF]" />
-          Đang chờ ngân hàng báo về, trang sẽ tự cập nhật…
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+          Đang chờ ngân hàng báo về, trang sẽ tự cập nhật...
         </div>
         <div>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -155,7 +157,6 @@ export default function WalletPage() {
   const [ledger, setLedger] = useState<PaginatedResponse<WalletTransactionDto> | null>(null);
   const [historyError, setHistoryError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  // Cùng một lần bấm (kể cả bấm lại sau lỗi mạng) dùng chung key để BE không tạo trùng.
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
 
   const minAmount = Number(config?.minAmount ?? 10000);
@@ -196,7 +197,6 @@ export default function WalletPage() {
     };
   }, [tab, page, reloadKey]);
 
-  // Poll trạng thái yêu cầu đang mở cho tới khi thành công.
   const activeId = activeDeposit?.status === 'PENDING' ? activeDeposit.id : null;
   useEffect(() => {
     if (!activeId) return;
@@ -247,30 +247,43 @@ export default function WalletPage() {
   const items = tab === 'deposits' ? deposits : ledger;
 
   return (
-    <PageContainer className="mx-auto flex max-w-[1100px] flex-col gap-6">
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-[#35FFB1]/20 bg-[#071B1C] p-5 md:col-span-1">
-          <span className="font-mono text-[11px] font-bold uppercase text-[#35FFB1]">Số dư ví</span>
-          <p className="mt-2 text-3xl font-extrabold text-white">
-            {wallet ? formatCurrency(wallet.balance, wallet.currency) : '—'}
-          </p>
+    <PageContainer className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          Ví tài khoản
+        </h1>
+        <p className="text-sm text-slate-600">
+          Quản lý số dư, nạp tiền qua QR chuyển khoản và theo dõi biến động giao dịch.
+        </p>
+      </header>
+
+      <section className="grid gap-5 md:grid-cols-3">
+        <div className="flex flex-col justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 md:col-span-1">
+          <div>
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Số dư khả dụng
+            </span>
+            <p className="mt-2 font-mono text-3xl font-extrabold text-slate-900">
+              {wallet ? formatCurrency(wallet.balance, wallet.currency) : '-'}
+            </p>
+          </div>
           <button
             type="button"
             onClick={refreshAll}
-            className="mt-3 text-[12px] font-semibold text-[#0EA5FF] hover:underline"
+            className="mt-4 inline-flex items-center gap-1.5 self-start text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
           >
-            Làm mới
+            <ArrowsClockwise size={14} weight="bold" />
+            <span>Làm mới số dư</span>
           </button>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-[#0C101EEE] p-5 md:col-span-2">
-          <h2 className="text-lg font-bold text-white">Nạp tiền qua chuyển khoản</h2>
-          <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Tối thiểu {formatCurrency(minAmount)}. Tiền được cộng tự động sau khi ngân hàng báo
-            về (thường dưới 1 phút).
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:col-span-2">
+          <h2 className="text-lg font-extrabold text-slate-900">Nạp tiền qua chuyển khoản</h2>
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+            Tối thiểu {formatCurrency(minAmount)}. Tiền được cộng tự động sau khi ngân hàng báo về.
           </p>
           {config && !config.enabled ? (
-            <p className="mt-4 rounded-xl border border-[#FF5C5C]/30 bg-[#FF5C5C]/5 px-3 py-2.5 text-[13px] text-[#FCA5A5]">
+            <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
               Chức năng nạp tiền đang tạm đóng. Vui lòng liên hệ shop.
             </p>
           ) : (
@@ -281,17 +294,18 @@ export default function WalletPage() {
                     key={preset}
                     type="button"
                     onClick={() => changeAmount(String(preset))}
-                    className={
+                    className={cn(
+                      'rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                       Number(amount) === preset
-                        ? 'rounded-xl border border-[#0EA5FF] bg-[#0EA5FF]/10 px-3 py-1.5 text-[13px] font-bold text-white'
-                        : 'rounded-xl border border-white/10 px-3 py-1.5 text-[13px] text-[#DCE4F8] hover:bg-white/5'
-                    }
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100'
+                    )}
                   >
                     {formatCurrency(preset)}
                   </button>
                 ))}
               </div>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
                 <input
                   inputMode="numeric"
                   value={amount}
@@ -299,16 +313,16 @@ export default function WalletPage() {
                   onKeyDown={(event) => event.key === 'Enter' && void submit()}
                   placeholder="Nhập số tiền (VND)"
                   aria-label="Số tiền nạp"
-                  className="h-11 flex-1 rounded-xl border border-white/10 bg-[#07080D] px-3 font-mono text-white outline-none focus:border-[#0EA5FF]"
+                  className="h-11 flex-1 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 font-mono text-sm font-bold text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
                 />
                 <Button onClick={() => void submit()} disabled={submitting} className="h-11">
-                  {submitting ? 'Đang tạo…' : 'Tạo mã nạp'}
+                  {submitting ? 'Đang tạo...' : 'Tạo mã nạp'}
                 </Button>
               </div>
               {amount && Number(amount) >= minAmount && (
-                <p className="mt-2 text-[12px] text-[#566079]">= {formatCurrency(amount)}</p>
+                <p className="mt-2 font-mono text-xs text-slate-500">= {formatCurrency(amount)}</p>
               )}
-              {formError && <p className="mt-2 text-[13px] text-[#FF5C5C]">{formError}</p>}
+              {formError && <p className="mt-2 text-xs font-semibold text-rose-600">{formError}</p>}
             </>
           )}
         </div>
@@ -318,10 +332,10 @@ export default function WalletPage() {
         <DepositPanel deposit={activeDeposit} onClose={() => setActiveDeposit(null)} />
       )}
 
-      <section className="rounded-2xl border border-white/10 bg-[#0C101EEE] p-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-white">Lịch sử</h2>
-          <div className="flex gap-1 rounded-[10px] border border-white/10 bg-[#0B1020] p-1">
+          <h2 className="text-lg font-extrabold text-slate-900">Lịch sử giao dịch</h2>
+          <div className="flex gap-1 rounded-full border border-slate-200 bg-[#F8FAFC] p-1">
             {(['deposits', 'ledger'] as const).map((key) => (
               <button
                 key={key}
@@ -330,11 +344,12 @@ export default function WalletPage() {
                   setTab(key);
                   setPage(1);
                 }}
-                className={
+                className={cn(
+                  'rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer',
                   tab === key
-                    ? 'rounded-[8px] bg-[#162033CC] px-3 py-1.5 text-[12px] font-bold text-white'
-                    : 'rounded-[8px] px-3 py-1.5 text-[12px] font-medium text-[#94A3B8]'
-                }
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
               >
                 {key === 'deposits' ? 'Yêu cầu nạp' : 'Biến động số dư'}
               </button>
@@ -342,38 +357,38 @@ export default function WalletPage() {
           </div>
         </div>
 
-        {historyError && <p className="mb-3 text-[13px] text-[#FF5C5C]">{historyError}</p>}
+        {historyError && <p className="mb-3 text-sm font-medium text-rose-600">{historyError}</p>}
 
         {!items ? (
-          <p className="py-8 text-center text-[#94A3B8]">Đang tải…</p>
+          <p className="py-8 text-center text-sm text-slate-500">Đang tải...</p>
         ) : items.items.length === 0 ? (
-          <p className="py-8 text-center text-[#94A3B8]">Chưa có giao dịch.</p>
+          <p className="py-8 text-center text-sm text-slate-500">Chưa có giao dịch.</p>
         ) : tab === 'deposits' ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase text-[#566079]">
+              <thead className="border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                 <tr>
                   <th className="py-3">Thời gian</th>
                   <th>Mã nạp</th>
                   <th className="text-right">Số tiền</th>
-                  <th>Trạng thái</th>
+                  <th className="pl-4">Trạng thái</th>
                   <th className="text-right" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-100">
                 {(deposits?.items ?? []).map((deposit) => (
                   <tr key={deposit.id}>
-                    <td className="py-3 text-[#94A3B8]">{formatDateTime(deposit.createdAt)}</td>
-                    <td className="font-mono text-[#DCE4F8]">{deposit.paymentCode}</td>
-                    <td className="text-right font-mono text-white">
+                    <td className="py-3.5 text-slate-600">{formatDateTime(deposit.createdAt)}</td>
+                    <td className="font-mono font-semibold text-slate-900">{deposit.paymentCode}</td>
+                    <td className="text-right font-mono font-bold text-slate-900">
                       {formatCurrency(deposit.amount)}
                       {deposit.amount !== deposit.requestedAmount && (
-                        <span className="block text-[11px] text-[#566079]">
+                        <span className="block text-[11px] font-normal text-slate-500">
                           yêu cầu {formatCurrency(deposit.requestedAmount)}
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td className="pl-4">
                       <StatusBadge tone={depositTone(deposit)} label={depositLabel(deposit)} />
                     </td>
                     <td className="text-right">
@@ -381,7 +396,7 @@ export default function WalletPage() {
                         <button
                           type="button"
                           onClick={() => setActiveDeposit(deposit)}
-                          className="text-[12px] font-bold text-[#0EA5FF] hover:underline"
+                          className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                         >
                           Xem QR
                         </button>
@@ -395,7 +410,7 @@ export default function WalletPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="text-xs uppercase text-[#566079]">
+              <thead className="border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
                 <tr>
                   <th className="py-3">Thời gian</th>
                   <th>Nội dung</th>
@@ -403,18 +418,21 @@ export default function WalletPage() {
                   <th className="text-right">Số dư sau</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-100">
                 {(ledger?.items ?? []).map((entry) => (
                   <tr key={entry.id}>
-                    <td className="py-3 text-[#94A3B8]">{formatDateTime(entry.createdAt)}</td>
-                    <td className="text-[#DCE4F8]">{entry.description || entry.purpose}</td>
+                    <td className="py-3.5 text-slate-600">{formatDateTime(entry.createdAt)}</td>
+                    <td className="text-slate-900">{entry.description || entry.purpose}</td>
                     <td
-                      className={`text-right font-mono font-bold ${entry.type === 'CREDIT' ? 'text-[#35FFB1]' : 'text-[#FF5C5C]'}`}
+                      className={cn(
+                        'text-right font-mono font-bold',
+                        entry.type === 'CREDIT' ? 'text-emerald-700' : 'text-rose-600'
+                      )}
                     >
-                      {entry.type === 'CREDIT' ? '+' : '−'}
+                      {entry.type === 'CREDIT' ? '+' : '-'}
                       {formatCurrency(entry.amount)}
                     </td>
-                    <td className="text-right font-mono text-white">
+                    <td className="text-right font-mono font-bold text-slate-900">
                       {formatCurrency(entry.balanceAfter)}
                     </td>
                   </tr>
