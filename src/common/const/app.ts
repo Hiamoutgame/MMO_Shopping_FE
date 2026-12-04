@@ -9,6 +9,7 @@ export const APP_CONSTANTS = {
     HOME: '/',
     PRODUCTS: '/products',
     PRODUCT_DETAIL: '/products/:id',
+    BUFF: '/buff',
     CART: '/cart',
     WALLET: '/wallet',
     SUPPORT: '/support',

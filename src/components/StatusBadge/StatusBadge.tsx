@@ -3,13 +3,13 @@ import { cn } from '../../common/libs/cn';
 
 export type StatusTone = 'green' | 'red' | 'amber' | 'blue' | 'gray' | 'violet';
 
-const TONE: Record<StatusTone, { dot: string; text: string }> = {
-  green: { dot: 'bg-[#35FFB1]', text: 'text-[#35FFB1]' },
-  red: { dot: 'bg-[#FF5C5C]', text: 'text-[#FF5C5C]' },
-  amber: { dot: 'bg-[#FACC15]', text: 'text-[#FACC15]' },
-  blue: { dot: 'bg-[#0EA5FF]', text: 'text-[#0EA5FF]' },
-  gray: { dot: 'bg-[#6F7895]', text: 'text-[#94A3B8]' },
-  violet: { dot: 'bg-[#7C3DFF]', text: 'text-[#A78BFA]' },
+const TONE: Record<StatusTone, { wrap: string; dot: string }> = {
+  green: { wrap: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' },
+  red: { wrap: 'border-rose-200 bg-rose-50 text-rose-700', dot: 'bg-rose-500' },
+  amber: { wrap: 'border-amber-200 bg-amber-50 text-amber-700', dot: 'bg-amber-500' },
+  blue: { wrap: 'border-sky-200 bg-sky-50 text-sky-700', dot: 'bg-sky-500' },
+  gray: { wrap: 'border-slate-200 bg-slate-100 text-slate-600', dot: 'bg-slate-400' },
+  violet: { wrap: 'border-violet-200 bg-violet-50 text-violet-700', dot: 'bg-violet-500' },
 };
 
 export interface StatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -22,9 +22,9 @@ export function StatusBadge({ tone = 'gray', label, className, ...props }: Statu
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#101521E6] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider',
-        colors.text,
-        className,
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider',
+        colors.wrap,
+        className
       )}
       {...props}
     >

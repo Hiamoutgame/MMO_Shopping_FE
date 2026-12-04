@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom';
+import { Broadcast, ShoppingCart } from '@phosphor-icons/react';
 import type { Product } from '../../common/models/product';
 import { formatCurrency } from '../../common/libs/formatter';
 import { cn } from '../../common/libs/cn';
+import { Chip } from '../Chip/Chip';
 
 export interface CatalogProductCardProps {
   product: Product;
   categoryLabel: string;
-  visualInitial: string;
-  accentColor: string;
+  visualInitial?: string;
+  accentColor?: string;
   statusLabel: string;
   onAddToCart?: (product: Product) => void;
   className?: string;
@@ -16,8 +18,6 @@ export interface CatalogProductCardProps {
 export function CatalogProductCard({
   product,
   categoryLabel,
-  visualInitial,
-  accentColor,
   statusLabel,
   onAddToCart,
   className,
@@ -27,54 +27,68 @@ export function CatalogProductCard({
   return (
     <article
       className={cn(
-        'group flex min-h-[178px] flex-col justify-between rounded-[12px] border border-[#243451] bg-[#0b1020] p-3 shadow-[0_18px_32px_rgba(0,0,0,0.34)] transition-all hover:-translate-y-0.5 hover:border-[#3a4d73]',
+        'card-interactive flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs hover:border-emerald-300 hover:shadow-md',
         className
       )}
     >
-      <Link
-        to={`/products/${product.id}`}
-        className="relative block h-[54px] overflow-hidden rounded-[10px] bg-gradient-to-br from-[#f8fafc] via-[#e7ebf2] to-[#aeb7c8] px-3 py-2 text-[#121827] shadow-[inset_0_-10px_20px_rgba(15,23,42,0.18)]"
-      >
-        <div className="font-mono text-[7px] font-black uppercase tracking-[1px] text-[#111827]">
-          Sản phẩm
-        </div>
-        <div className="mt-1 max-w-[74%] truncate text-[12px] font-black">{product.name}</div>
-        <div
-          className="absolute right-[-3px] top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/86 text-[17px] font-black shadow-[0_10px_24px_rgba(15,23,42,0.18)]"
-          style={{ color: accentColor }}
-        >
-          {visualInitial}
-        </div>
+      <Link to={`/products/${product.id}`} className="block overflow-hidden bg-slate-100">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="card-media-zoom aspect-[4/3] w-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 bg-slate-100 text-slate-400">
+            <Broadcast size={28} weight="duotone" />
+            <span className="text-xs font-medium">Chưa có ảnh kênh</span>
+          </div>
+        )}
       </Link>
 
-      <div className="mt-3">
-        <div className="font-mono text-[9px] font-extrabold uppercase tracking-[1.5px] text-[#94a3ff]">
-          {categoryLabel}
-        </div>
-        <Link
-          to={`/products/${product.id}`}
-          className="mt-2 block min-h-[38px] text-[14px] font-extrabold leading-[1.28] text-[#f8fafc] transition-colors line-clamp-2 hover:text-[#35ffb1]"
-        >
-          {product.name}
-        </Link>
-      </div>
+      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+              {categoryLabel}
+            </span>
+            <Chip status={product.status} className="px-2.5 py-0.5 text-[11px]">
+              {statusLabel}
+            </Chip>
+          </div>
 
-      <div className="mt-4 flex items-end justify-between gap-2">
-        <div className="font-mono text-[14px] font-black tracking-[-0.2px] text-white">
-          {formatCurrency(product.price)}
+          <Link
+            to={`/products/${product.id}`}
+            className="line-clamp-2 min-h-[40px] text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-emerald-700"
+          >
+            {product.name}
+          </Link>
         </div>
-        <button
-          type="button"
-          onClick={() => onAddToCart?.(product)}
-          className={cn(
-            'h-6 shrink-0 rounded-full border px-2.5 text-[9px] font-black transition-colors',
-            isAvailable
-              ? 'border-[#0f766e] bg-[#042f2e] text-[#7fffd7] hover:border-[#35ffb1]'
-              : 'border-[#8a6b08] bg-[#3a2b03] text-[#ffe27a] hover:border-[#facc15]'
-          )}
-        >
-          {statusLabel}
-        </button>
+
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">Giá bán</div>
+            <div className="font-mono text-sm font-bold tabular-nums text-slate-900">
+              {formatCurrency(product.price)}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!isAvailable}
+            onClick={() => onAddToCart?.(product)}
+            className={cn(
+              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.97]',
+              isAvailable
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-slate-100 text-slate-500'
+            )}
+          >
+            <ShoppingCart size={14} weight="bold" />
+            <span>{isAvailable ? 'Thêm giỏ' : 'Hết hàng'}</span>
+          </button>
+        </div>
       </div>
     </article>
   );

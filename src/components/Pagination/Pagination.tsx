@@ -21,7 +21,7 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
         type="button"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className="h-8 rounded-[8px] border border-white/10 px-3 text-[12px] font-bold text-[#94A3B8] transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-8 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
         Trước
       </button>
@@ -31,10 +31,10 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
           type="button"
           onClick={() => onChange(p)}
           className={cn(
-            'h-8 min-w-8 rounded-[8px] border px-2 text-[12px] font-bold transition-colors',
+            'h-8 min-w-8 rounded-full border px-2.5 text-xs font-bold transition-colors cursor-pointer',
             p === page
-              ? 'border-[#0EA5FF]/40 bg-[#121A2E] text-white'
-              : 'border-white/10 text-[#7F8BA5] hover:text-white',
+              ? 'border-emerald-600 bg-emerald-600 text-white'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
           )}
         >
           {p}
@@ -44,7 +44,7 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
         type="button"
         disabled={page >= totalPages}
         onClick={() => onChange(page + 1)}
-        className="h-8 rounded-[8px] border border-white/10 px-3 text-[12px] font-bold text-[#94A3B8] transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        className="h-8 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
         Sau
       </button>

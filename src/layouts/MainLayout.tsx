@@ -9,7 +9,7 @@ export interface MainLayoutProps {
 
 export function MainLayout({ children, pageTitle }: MainLayoutProps) {
   return (
-    <div className="min-h-screen bg-[#07080D] text-white flex flex-col justify-between selection:bg-[#0EA5FF] selection:text-white">
+    <div className="min-h-[100dvh] bg-[#F8FAFC] text-slate-900 flex flex-col justify-between selection:bg-emerald-600 selection:text-white">
       <Header />
       <main className="flex-1 flex flex-col items-center w-full">{children}</main>
       <Footer pageTitle={pageTitle} />

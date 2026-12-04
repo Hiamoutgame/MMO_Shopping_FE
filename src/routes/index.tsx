@@ -9,6 +9,7 @@ import {
   HomePage,
   ProductsPage,
   ProductDetailPage,
+  BuffPage,
   CartPage,
   WalletPage,
   PolicyPage,
@@ -37,9 +38,9 @@ import {
 
 function LoadingFallback() {
   return (
-    <div className="flex items-center justify-center min-h-screen bg-[#07080D] text-[#94A3B8] font-sans">
+    <div className="flex items-center justify-center min-h-[100dvh] bg-[#F8FAFC] text-slate-600 font-sans">
       <div className="text-center">
-        <div className="w-9 h-9 border-4 border-[#162033CC] border-t-[#0EA5FF] rounded-full animate-spin mx-auto mb-3" />
+        <div className="w-9 h-9 border-4 border-slate-200 border-t-emerald-600 rounded-full animate-spin mx-auto mb-3" />
         <p className="text-sm font-medium">Đang tải dữ liệu...</p>
       </div>
     </div>
@@ -59,8 +60,9 @@ export function AppRouter() {
         <Routes>
           {/* Main Layout Routes */}
           <Route path={APP_CONSTANTS.ROUTES.HOME} element={<MainLayout pageTitle="TRANG CHỦ"><HomePage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.PRODUCTS} element={<MainLayout pageTitle="SẢN PHẨM"><ProductsPage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.PRODUCT_DETAIL} element={<MainLayout pageTitle="CHI TIẾT"><ProductDetailPage /></MainLayout>} />
+          <Route path={APP_CONSTANTS.ROUTES.PRODUCTS} element={<MainLayout pageTitle="SÀN KÊNH TIKTOK"><ProductsPage /></MainLayout>} />
+          <Route path={APP_CONSTANTS.ROUTES.PRODUCT_DETAIL} element={<MainLayout pageTitle="CHI TIẾT KÊNH"><ProductDetailPage /></MainLayout>} />
+          <Route path={APP_CONSTANTS.ROUTES.BUFF} element={<MainLayout pageTitle="BUFF TƯƠNG TÁC"><BuffPage /></MainLayout>} />
           <Route path={APP_CONSTANTS.ROUTES.CART} element={<MainLayout pageTitle="GIỎ HÀNG"><RequireAuth><CartPage /></RequireAuth></MainLayout>} />
           <Route path={APP_CONSTANTS.ROUTES.WALLET} element={<MainLayout pageTitle="VÍ CỦA TÔI"><RequireAuth><WalletPage /></RequireAuth></MainLayout>} />
           <Route path={APP_CONSTANTS.ROUTES.SUPPORT} element={<Navigate to={APP_CONSTANTS.ROUTES.CHUNG_SUC} replace />} />

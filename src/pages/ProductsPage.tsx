@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Storefront } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { mapProductDto } from '../common/mapping/catalog';
 import type { CategoryDto } from '../common/models/catalog';
@@ -12,9 +13,10 @@ import {
 import { useCartStore } from '../common/stores/useCartStore';
 import { CatalogProductCard } from '../components/ProductCard/CatalogProductCard';
 import { ProductCatalogSidebar } from '../components/ProductCatalogSidebar/ProductCatalogSidebar';
+import { Button } from '../components/Button/Button';
+import { cn } from '../common/libs/cn';
 
 const PAGE_SIZE = 12;
-
 const ALL_CATEGORY = 'all';
 
 export default function ProductsPage() {
@@ -63,7 +65,7 @@ export default function ProductsPage() {
         setError(null);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Không thể tải sản phẩm.');
+        setError(err instanceof Error ? err.message : 'Không thể tải danh sách kênh.');
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -75,7 +77,6 @@ export default function ProductsPage() {
     };
   }, [selectedCategory, page, reloadKey]);
 
-  // Client-side search trên trang hiện tại; backend chưa hỗ trợ keyword search.
   const visibleProducts = useMemo(() => {
     const normalized = filterSearch.trim().toLowerCase();
     if (!normalized) return products;
@@ -124,8 +125,8 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="w-full bg-[#07080d] px-3 py-1 text-[#f8fafc] sm:px-4 lg:px-0">
-      <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 lg:flex-row lg:items-start">
+    <div className="w-full bg-[#F8FAFC] py-8 text-slate-900">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-start lg:px-8">
         <ProductCatalogSidebar
           categories={categoryOptions}
           selectedCategory={selectedCategory}
@@ -135,35 +136,39 @@ export default function ProductsPage() {
           onReset={handleResetFilter}
         />
 
-        <main className="min-w-0 flex-1 rounded-[14px] border border-[#151d2d] bg-[#07080d] px-0 pb-6 lg:border-transparent">
-          <header className="mb-4 flex flex-col gap-1 px-0 pt-2">
-            <div className="font-mono text-[10px] font-extrabold uppercase tracking-[1.8px] text-[#9ba8ff]">
-              Danh mục / Kho trực tiếp
-            </div>
-            <h1 className="text-[20px] font-extrabold leading-tight text-white sm:text-[22px]">
-              Danh sách sản phẩm giao ngay
+        <main className="min-w-0 flex-1">
+          <header className="mb-6 flex flex-col gap-1">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              Sàn tài khoản TikTok
             </h1>
+            <p className="text-sm text-slate-600">
+              Mỗi ô là một tài khoản cụ thể kèm ảnh kiểm chứng từ chủ shop.
+            </p>
           </header>
 
           {loading ? (
-            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-[#243451] bg-[#0b1020] px-6 text-center">
-              <div className="w-9 h-9 border-4 border-[#162033CC] border-t-[#0EA5FF] rounded-full animate-spin mb-3" />
-              <p className="text-sm font-medium text-[#7f8ba5]">Đang tải sản phẩm...</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {[0, 1, 2, 3, 4, 5].map((item) => (
+                <div
+                  key={item}
+                  className="h-[310px] animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+                >
+                  <div className="aspect-[4/3] w-full rounded-xl bg-slate-100" />
+                  <div className="mt-4 h-4 w-2/3 rounded bg-slate-100" />
+                  <div className="mt-2 h-5 w-1/2 rounded bg-slate-100" />
+                </div>
+              ))}
             </div>
           ) : error ? (
-            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-[#243451] bg-[#0b1020] px-6 text-center">
-              <h2 className="text-[16px] font-extrabold text-white">Không thể tải sản phẩm</h2>
-              <p className="mt-2 max-w-[360px] text-[13px] leading-6 text-[#7f8ba5]">{error}</p>
-              <button
-                type="button"
-                onClick={handleRetry}
-                className="mt-4 h-9 rounded-[10px] border border-[#243451] px-4 text-[12px] font-extrabold text-[#cbd5e1] transition-colors hover:border-[#35ffb1]/40 hover:text-white"
-              >
+            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 text-center shadow-xs">
+              <h2 className="text-base font-bold text-slate-900">Không thể tải danh sách kênh</h2>
+              <p className="mt-2 max-w-md text-sm text-slate-600">{error}</p>
+              <Button type="button" variant="primary" size="sm" onClick={handleRetry} className="mt-4">
                 Thử lại
-              </button>
+              </Button>
             </div>
           ) : visibleProducts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibleProducts.map((product) => (
                 <CatalogProductCard
                   key={product.id}
@@ -177,33 +182,37 @@ export default function ProductsPage() {
               ))}
             </div>
           ) : (
-            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-[#243451] bg-[#0b1020] px-6 text-center">
-              <h2 className="text-[16px] font-extrabold text-white">Không có sản phẩm phù hợp</h2>
-              <p className="mt-2 max-w-[360px] text-[13px] leading-6 text-[#7f8ba5]">
-                Thử đổi từ khóa hoặc đặt lại bộ lọc để xem toàn bộ kho sản phẩm.
+            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 text-center shadow-xs">
+              <Storefront size={36} weight="duotone" className="mb-3 text-slate-400" />
+              <h2 className="text-base font-bold text-slate-900">Không có kênh phù hợp</h2>
+              <p className="mt-1.5 max-w-md text-sm text-slate-600">
+                Thử đổi từ khóa hoặc đặt lại bộ lọc để xem toàn bộ sàn kênh.
               </p>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={handleResetFilter}
-                className="mt-4 h-9 rounded-[10px] border border-[#243451] px-4 text-[12px] font-extrabold text-[#cbd5e1] transition-colors hover:border-[#35ffb1]/40 hover:text-white"
+                className="mt-4"
               >
                 Đặt lại bộ lọc
-              </button>
+              </Button>
             </div>
           )}
 
           {totalPages > 1 && (
-            <nav className="mt-5 flex items-center justify-center gap-2" aria-label="Phân trang sản phẩm">
+            <nav className="mt-6 flex items-center justify-center gap-2" aria-label="Phân trang sàn kênh">
               {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
                 <button
                   key={pageNumber}
                   type="button"
                   onClick={() => handlePageChange(pageNumber)}
-                  className={
+                  className={cn(
+                    'h-9 w-9 rounded-full border text-sm font-bold transition-colors cursor-pointer',
                     page === pageNumber
-                      ? 'h-9 w-9 rounded-[10px] border border-[#243451] bg-[#121a2e] text-[13px] font-extrabold text-white'
-                      : 'h-9 w-9 rounded-[10px] border border-[#1d2940] bg-[#07080d] text-[13px] font-extrabold text-[#7f8ba5] transition-colors hover:text-white'
-                  }
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  )}
                 >
                   {pageNumber}
                 </button>

@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Broadcast,
+  CheckCircle,
+  Headset,
+  Lightning,
+  Minus,
+  Plus,
+  ShieldCheck,
+} from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { shoppingApi } from '../common/apis/shoppingApi';
 import { mapProductDto } from '../common/mapping/catalog';
@@ -11,6 +21,8 @@ import { Chip } from '../components/Chip/Chip';
 import { InfoCard } from '../components/InfoCard/InfoCard';
 import { useCartStore } from '../common/stores/useCartStore';
 import { APP_CONSTANTS } from '../common/const/app';
+import { getProductStatusLabel } from '../common/libs/productCatalog';
+import { cn } from '../common/libs/cn';
 
 const SESSION_ID_KEY = 'mmo_anonymous_session_id';
 
@@ -58,7 +70,7 @@ export default function ProductDetailPage() {
         if (apiError.status === 404) {
           setNotFound(true);
         } else {
-          setError(err instanceof Error ? err.message : 'Không thể tải sản phẩm.');
+          setError(err instanceof Error ? err.message : 'Không thể tải thông tin kênh.');
         }
       } finally {
         if (!cancelled) {
@@ -71,7 +83,6 @@ export default function ProductDetailPage() {
     };
   }, [id, reloadKey]);
 
-  // Record product view đúng một lần cho mỗi lần mở detail hợp lệ.
   useEffect(() => {
     if (!id || !product || viewRecordedRef.current) return;
     viewRecordedRef.current = true;
@@ -82,7 +93,7 @@ export default function ProductDetailPage() {
     }
 
     shoppingApi.recordProductView(payload).catch(() => {
-      // View tracking failure không chặn việc xem product detail.
+      // View tracking failure không chặn việc xem chi tiết.
     });
   }, [id, product, isAuthenticated]);
 
@@ -105,7 +116,6 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    // GĐ3 sẽ chuyển add-to-cart sang POST /cart/items với productVariantId.
     addToCart(product, quantity);
   };
 
@@ -124,10 +134,14 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="w-full max-w-[1440px] px-6 md:px-[96px] py-[48px] flex items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="w-9 h-9 border-4 border-[#162033CC] border-t-[#0EA5FF] rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm font-medium text-[#94A3B8]">Đang tải sản phẩm...</p>
+      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="aspect-[4/3] animate-pulse rounded-2xl bg-slate-200 lg:col-span-5" />
+          <div className="flex flex-col gap-4 lg:col-span-7">
+            <div className="h-6 w-28 animate-pulse rounded-full bg-slate-200" />
+            <div className="h-10 w-3/4 animate-pulse rounded-xl bg-slate-200" />
+            <div className="h-24 w-full animate-pulse rounded-xl bg-slate-200" />
+          </div>
         </div>
       </div>
     );
@@ -135,236 +149,272 @@ export default function ProductDetailPage() {
 
   if (notFound || !product) {
     return (
-      <div className="w-full max-w-[1440px] px-6 md:px-[96px] py-[48px] flex items-center justify-center min-h-[400px]">
-        <div className="text-center flex flex-col items-center gap-4">
-          <h1 className="text-2xl font-bold text-white">Không tìm thấy sản phẩm</h1>
-          <p className="text-[#94A3B8]">Sản phẩm không tồn tại hoặc đã ngừng bán.</p>
-          <Link to={APP_CONSTANTS.ROUTES.PRODUCTS}>
-            <Button type="button" variant="primary" size="lg">Quay lại danh sách sản phẩm</Button>
-          </Link>
-        </div>
+      <div className="mx-auto flex min-h-[420px] w-full max-w-7xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+        <h1 className="text-2xl font-extrabold text-slate-900">Không tìm thấy kênh</h1>
+        <p className="text-sm text-slate-600">Tài khoản này không tồn tại hoặc đã được bán.</p>
+        <Link to={APP_CONSTANTS.ROUTES.PRODUCTS}>
+          <Button type="button" variant="primary" size="md">
+            Quay lại sàn kênh
+          </Button>
+        </Link>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="w-full max-w-[1440px] px-6 md:px-[96px] py-[48px] flex items-center justify-center min-h-[400px]">
-        <div className="text-center flex flex-col items-center gap-4">
-          <h1 className="text-2xl font-bold text-white">Không thể tải sản phẩm</h1>
-          <p className="text-[#94A3B8]">{error}</p>
-          <Button type="button" variant="primary" size="lg" onClick={handleRetry}>Thử lại</Button>
-        </div>
+      <div className="mx-auto flex min-h-[420px] w-full max-w-7xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+        <h1 className="text-2xl font-extrabold text-slate-900">Không thể tải thông tin kênh</h1>
+        <p className="text-sm text-slate-600">{error}</p>
+        <Button type="button" variant="primary" size="md" onClick={handleRetry}>
+          Thử lại
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-[1440px] px-6 md:px-[96px] py-[48px] flex flex-col gap-12 relative">
-      {/* Glow Effects */}
-      <div className="absolute w-[600px] h-[600px] bg-[#008CFF]/10 rounded-full blur-[140px] pointer-events-none top-0 left-1/4 -z-10" />
-      <div className="absolute w-[500px] h-[500px] bg-[#7B2CFF]/10 rounded-full blur-[140px] pointer-events-none top-[400px] right-10 -z-10" />
-
-      {/* Breadcrumb / Back Link */}
-      <div className="flex items-center gap-2 text-sm text-[#94A3B8]">
-        <Link to={APP_CONSTANTS.ROUTES.PRODUCTS} className="hover:text-[#0EA5FF] transition-colors flex items-center gap-1 font-medium">
-          &larr; Quay lại danh sách sản phẩm
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6 lg:px-8">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2 text-sm text-slate-500">
+        <Link
+          to={APP_CONSTANTS.ROUTES.PRODUCTS}
+          className="inline-flex items-center gap-1.5 font-semibold text-slate-600 transition-colors hover:text-emerald-700"
+        >
+          <ArrowLeft size={16} weight="bold" />
+          <span>Quay lại sàn kênh</span>
         </Link>
         <span>/</span>
-        <span className="text-[#F8FAFC] font-semibold">{product.name}</span>
+        <span className="truncate font-semibold text-slate-900">{product.name}</span>
       </div>
 
-      {/* Main Detail Section (2 Columns) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left Column: Image & Feature Checklist */}
-        <div className="lg:col-span-5 flex flex-col gap-6">
-          <div className="relative aspect-video lg:aspect-square w-full rounded-[24px] overflow-hidden bg-black/50 border border-white/10 shadow-[0_18px_38px_rgba(0,0,0,0.5)]">
+      {/* Main Detail Section */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        {/* Left Column: Account Screenshot & Highlights */}
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             {product.imageUrl ? (
-              <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                className="aspect-[4/3] w-full object-cover"
+              />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-[#566079] font-mono text-sm">NO IMAGE</div>
+              <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-slate-100 text-slate-400">
+                <Broadcast size={40} weight="duotone" />
+                <span className="text-sm font-medium">Chưa có ảnh kênh</span>
+              </div>
             )}
-            <div className="absolute top-4 left-4 flex gap-2">
-              <Chip status={product.status}>
-                {product.status === 'online' ? 'Trực tuyến 24/7' : 'Tạm hết hàng'}
-              </Chip>
-            </div>
           </div>
 
-          {/* Quick Features List */}
-          <div className="p-6 rounded-[20px] bg-[#0C101CEE] border border-white/10 flex flex-col gap-3">
-            <h4 className="text-xs font-mono font-bold text-[#566079] uppercase tracking-wider">
-              ĐẶC ĐIỂM SẢN PHẨM
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+              Thông tin bàn giao
             </h4>
-            <ul className="flex flex-col gap-2 text-sm text-[#DCE4F8]">
+            <ul className="flex flex-col gap-2.5 text-sm text-slate-700">
               <li className="flex items-center gap-2">
-                <span className="text-[#35FFB1]">✓</span> Kích hoạt tự động qua Email chỉ 10s
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-600" />
+                <span>Bàn giao đầy đủ thông tin đăng nhập sau thanh toán</span>
               </li>
               <li className="flex items-center gap-2">
-                <span className="text-[#35FFB1]">✓</span> Bảo hành 1 đổi 1 trong toàn bộ thời gian sử dụng
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-600" />
+                <span>Ảnh chụp thực tế từ chủ shop cho từng tài khoản</span>
               </li>
               <li className="flex items-center gap-2">
-                <span className="text-[#35FFB1]">✓</span> Không giới hạn băng thông & tốc độ tối đa
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="text-[#35FFB1]">✓</span> Hỗ trợ kỹ thuật trực tiếp 24/7
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-600" />
+                <span>Hỗ trợ đổi thông tin bảo mật ngay khi nhận kênh</span>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Right Column: Title, Price, Quantity & Actions */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <span className="px-3 py-1 rounded-full bg-[#101521E6] border border-[#0EA5FF]/30 text-xs font-mono font-semibold text-[#0EA5FF] uppercase">
-                {product.category || 'Sản phẩm'}
+        {/* Right Column: Title, Variants, Price & Actions */}
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                {product.category || 'TikTok'}
               </span>
+              <Chip status={product.status}>{getProductStatusLabel(product)}</Chip>
             </div>
-            {productVariants.length > 1 && (
-              <div className="flex flex-col gap-3 pt-2">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-[#DCE4F8]">Chọn gói sản phẩm</span>
-                  <span className="text-xs text-[#566079]">{productVariants.length} lựa chọn</span>
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {productVariants.map((variant) => {
-                    const isSelected = variant.id === selectedVariantId;
-                    return (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => handleVariantChange(variant.id)}
-                        className={`flex min-h-16 flex-col items-start justify-center rounded-xl border px-4 py-3 text-left transition-colors ${isSelected ? 'border-[#0EA5FF] bg-[#0EA5FF]/10' : 'border-white/10 bg-[#0C101CEE] hover:border-white/25'}`}
-                      >
-                        <span className={`text-sm font-bold ${isSelected ? 'text-[#F8FAFC]' : 'text-[#DCE4F8]'}`}>
-                          {variant.name || product.name}
-                        </span>
-                        <span className="mt-1 text-xs font-mono text-[#94A3B8]">{formatCurrency(variant.price)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            <h1 className="text-3xl md:text-[38px] font-bold text-white tracking-tight leading-tight">
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
               {product.name}
             </h1>
-            <p className="text-[#94A3B8] text-base leading-relaxed">
+
+            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
               {product.description}
             </p>
           </div>
 
+          {productVariants.length > 1 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-900">Chọn phân loại</span>
+                <span className="text-xs text-slate-500">{productVariants.length} lựa chọn</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {productVariants.map((variant) => {
+                  const isSelected = variant.id === selectedVariantId;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handleVariantChange(variant.id)}
+                      className={cn(
+                        'flex flex-col items-start justify-center rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer',
+                        isSelected
+                          ? 'border-emerald-600 bg-emerald-50'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                      )}
+                    >
+                      <span className="text-sm font-bold text-slate-900">
+                        {variant.name || product.name}
+                      </span>
+                      <span className="mt-1 font-mono text-xs font-semibold text-emerald-700">
+                        {formatCurrency(variant.price)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Price Box */}
-          <div className="p-6 rounded-[20px] bg-[#0C101CEE] border border-[#7887BE33] flex items-center justify-between">
-            <div className="flex flex-col">
-              <span className="text-xs text-[#566079] font-mono uppercase tracking-wider">GIÁ BÁN NIÊM YẾT</span>
-              <div className="flex items-baseline gap-3 mt-1">
-                <span className="text-3xl md:text-4xl font-extrabold font-mono text-white">
-                  {formatCurrency(displayPrice)}
-                </span>
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Giá bán niêm yết
+              </div>
+              <div className="mt-1 font-mono text-3xl font-extrabold text-slate-900">
+                {formatCurrency(displayPrice)}
               </div>
             </div>
           </div>
 
-          {/* Quantity Selector & Actions */}
+          {/* Quantity & Actions */}
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-4">
-              <span className="text-sm text-[#94A3B8] font-medium">Số lượng:</span>
-              <div className="flex items-center bg-[#0C101CEE] border border-white/10 rounded-[14px] p-1">
+              <span className="text-sm font-semibold text-slate-700">Số lượng:</span>
+              <div className="flex items-center rounded-full border border-slate-200 bg-white p-1">
                 <button
                   type="button"
+                  aria-label="Giảm số lượng"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-9 h-9 flex items-center justify-center text-white hover:bg-white/5 rounded-lg font-bold text-lg"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
-                  -
+                  <Minus size={14} weight="bold" />
                 </button>
-                <span className="w-12 text-center font-mono font-bold text-white text-base">
+                <span className="w-10 text-center font-mono text-sm font-bold text-slate-900">
                   {quantity}
                 </span>
                 <button
                   type="button"
+                  aria-label="Tăng số lượng"
                   onClick={() => setQuantity((q) => q + 1)}
-                  className="w-9 h-9 flex items-center justify-center text-white hover:bg-white/5 rounded-lg font-bold text-lg"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
-                  +
+                  <Plus size={14} weight="bold" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Button size="lg" variant="secondary" onClick={handleAddToCart}>
-                Thêm Vào Giỏ Hàng
+                Thêm vào giỏ
               </Button>
               <Button size="lg" variant="primary" onClick={handleBuyNow}>
-                Mua Ngay
+                Mua ngay
               </Button>
             </div>
           </div>
 
-          {/* Service Commitments List (InfoCard) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t border-white/5">
-            <InfoCard label="BẢO HÀNH" title="1 Đổi 1" desc="Hỗ trợ ngay lập tức" icon={<span>🛡️</span>} />
-            <InfoCard label="TỐC ĐỘ" title="10 Giây" desc="Kích hoạt tự động" icon={<span>⚡</span>} />
-            <InfoCard label="HỖ TRỢ" title="24/7 Online" desc="Kỹ thuật chuyên sâu" icon={<span>💬</span>} />
+          {/* Service Commitments */}
+          <div className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-5 md:grid-cols-3">
+            <InfoCard
+              label="Bảo hành"
+              title="Rõ ràng"
+              desc="Theo chính sách shop"
+              icon={<ShieldCheck size={20} weight="duotone" />}
+            />
+            <InfoCard
+              label="Thanh toán"
+              title="Ví tài khoản"
+              desc="Cộng tiền tự động"
+              icon={<Lightning size={20} weight="duotone" />}
+            />
+            <InfoCard
+              label="Hỗ trợ"
+              title="Trực tiếp"
+              desc="Từ chủ shop"
+              icon={<Headset size={20} weight="duotone" />}
+            />
           </div>
         </div>
       </div>
 
-      {/* Tabs Detail Section */}
-      <div className="flex flex-col gap-6 pt-8 border-t border-white/10">
-        <div className="flex gap-4 border-b border-white/10 pb-4">
+      {/* Description & Policy Tabs */}
+      <div className="flex flex-col gap-5 border-t border-slate-200 pt-8">
+        <div className="flex gap-6 border-b border-slate-200">
           <button
             type="button"
             onClick={() => setActiveTab('desc')}
-            className={`text-base font-bold pb-2 transition-colors cursor-pointer ${activeTab === 'desc' ? 'text-[#0EA5FF] border-b-2 border-[#0EA5FF]' : 'text-[#94A3B8] hover:text-white'}`}
+            className={cn(
+              'pb-3 text-sm font-bold transition-colors cursor-pointer sm:text-base',
+              activeTab === 'desc'
+                ? 'border-b-2 border-emerald-600 text-emerald-700'
+                : 'text-slate-500 hover:text-slate-900'
+            )}
           >
-            Mô Tả & Hướng Dẫn Sử Dụng
+            Mô tả &amp; Quy trình nhận kênh
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('policy')}
-            className={`text-base font-bold pb-2 transition-colors cursor-pointer ${activeTab === 'policy' ? 'text-[#0EA5FF] border-b-2 border-[#0EA5FF]' : 'text-[#94A3B8] hover:text-white'}`}
+            className={cn(
+              'pb-3 text-sm font-bold transition-colors cursor-pointer sm:text-base',
+              activeTab === 'policy'
+                ? 'border-b-2 border-emerald-600 text-emerald-700'
+                : 'text-slate-500 hover:text-slate-900'
+            )}
           >
-            Chính Sách Bảo Hành
+            Chính sách bảo hành
           </button>
         </div>
 
-        <div className="p-8 rounded-[24px] bg-[#0C101CEE] border border-[#7887BE33] leading-relaxed text-[#C8D2EA]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-600 sm:p-8">
           {activeTab === 'desc' ? (
             <div className="flex flex-col gap-4">
-              <h3 className="text-lg font-bold text-white">Giới thiệu {product.name}</h3>
-              <p>
-                Đây là tài khoản bản quyền cao cấp dành cho cá nhân và doanh nghiệp có nhu cầu khai thác tối đa sức mạnh của AI trong công việc tạo nội dung, lập trình, và thiết kế đồ họa.
-              </p>
-              <h4 className="text-md font-bold text-white mt-2">Quy trình nhận tài khoản:</h4>
-              <ol className="list-decimal list-inside space-y-2 text-sm text-[#94A3B8]">
-                <li>Thực hiện thanh toán đơn hàng thành công qua mã QR.</li>
-                <li>Hệ thống gửi thông tin đăng nhập bao gồm Email, Mật khẩu và mã Backup khôi phục.</li>
-                <li>Đăng nhập trực tiếp và bắt đầu sử dụng dịch vụ không giới hạn.</li>
+              <h3 className="text-base font-bold text-slate-900">Chi tiết tài khoản {product.name}</h3>
+              <p>{product.description}</p>
+              <h4 className="font-bold text-slate-900">Quy trình nhận tài khoản:</h4>
+              <ol className="list-inside list-decimal space-y-1.5">
+                <li>Nạp số dư ví qua mã QR hoặc thanh toán trực tiếp đơn hàng.</li>
+                <li>Hệ thống xác nhận đơn và cấp thông tin đăng nhập kèm hướng dẫn đổi bảo mật.</li>
+                <li>Kiểm tra lại thông số kênh và liên hệ chủ shop nếu cần hỗ trợ thêm.</li>
               </ol>
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <h3 className="text-lg font-bold text-white">Cam Kết Bảo Hành 100%</h3>
+              <h3 className="text-base font-bold text-slate-900">Cam kết bảo hành</h3>
               <p>
-                Tất cả sản phẩm tài khoản tại Chợ Tài Khoản AI đều được áp dụng chính sách bảo hành 1 đổi 1 trong suốt thời gian đăng ký gói.
+                Mỗi tài khoản TikTok bán ra đều được chủ shop kiểm tra trước khi đăng lên sàn.
               </p>
-              <ul className="list-disc list-inside space-y-2 text-sm text-[#94A3B8]">
-                <li>Đổi tài khoản mới trong vòng 15 phút nếu có lỗi đăng nhập do nhà cung cấp.</li>
-                <li>Hoàn tiền 100% nếu không thể khắc phục sự cố trong quá trình sử dụng.</li>
+              <ul className="list-inside list-disc space-y-1.5">
+                <li>Hỗ trợ xử lý sự cố đăng nhập ban đầu ngay khi bàn giao.</li>
+                <li>Áp dụng đầy đủ điều khoản bảo hành và đổi trả công khai tại trang Chính sách.</li>
               </ul>
             </div>
           )}
         </div>
       </div>
 
-      {/* Related Products Grid */}
       {product.variants && product.variants.length > 1 && (
-        <div className="flex flex-col gap-6 pt-6">
-          <h2 className="text-2xl font-bold text-white">Các gói khác</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="flex flex-col gap-4 pt-2">
+          <h2 className="text-xl font-extrabold text-slate-900">Các phân loại khác</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {product.variants.slice(0, 3).map((variant) => (
               <VariantCard key={variant.id} variant={variant} />
             ))}
@@ -377,10 +427,12 @@ export default function ProductDetailPage() {
 
 function VariantCard({ variant }: { variant: ProductVariant }) {
   return (
-    <div className="rounded-[18px] bg-[#0C101CEE] border border-white/10 p-5 flex flex-col gap-2">
-      <span className="text-sm font-bold text-[#F8FAFC]">{variant.name}</span>
-      <span className="text-lg font-extrabold font-mono text-white">{formatCurrency(variant.price)}</span>
-      <span className="text-xs text-[#566079]">
+    <div className="flex flex-col gap-1.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <span className="text-sm font-bold text-slate-900">{variant.name}</span>
+      <span className="font-mono text-lg font-extrabold text-emerald-700">
+        {formatCurrency(variant.price)}
+      </span>
+      <span className="text-xs text-slate-500">
         {variant.availableQuantity > 0 ? `Còn ${variant.availableQuantity}` : 'Hết hàng'}
       </span>
     </div>

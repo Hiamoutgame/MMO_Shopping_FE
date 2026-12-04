@@ -9,7 +9,7 @@ export function PageContainer({ children, className, ...props }: PageContainerPr
   return (
     <div
       className={cn(
-        'relative w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-12 lg:py-12',
+        'relative mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12',
         className
       )}
       {...props}

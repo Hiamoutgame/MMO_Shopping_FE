@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, ShoppingCart } from '@phosphor-icons/react';
 import { useCartStore } from '../common/stores/useCartStore';
 import { Button } from '../components/Button/Button';
 import { Chip } from '../components/Chip/Chip';
@@ -47,26 +48,45 @@ export default function CartPage() {
   };
 
   return (
-    <PageContainer className="flex flex-col gap-8 sm:gap-10">
-      <header className="flex flex-col items-start gap-2">
-        <Chip status="online">Quản Lý Đơn Hàng</Chip>
-        <h1 className="text-3xl font-bold tracking-tight text-white md:text-[38px]">Giỏ Hàng Của Bạn ({getTotalItems()})</h1>
+    <PageContainer className="flex flex-col gap-8">
+      <header className="flex flex-col items-start gap-2.5">
+        <Chip status="online">Quản lý đơn hàng</Chip>
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+          Giỏ hàng của bạn ({getTotalItems()})
+        </h1>
       </header>
 
       {items.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <section className="flex flex-col gap-4 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#566079]">Danh sách sản phẩm ({items.length})</span>
-              <button type="button" onClick={clearCart} className="text-xs font-medium text-[#94A3B8] transition-colors hover:text-[#FF5C5C]">Xóa tất cả</button>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Danh sách kênh đã chọn ({items.length})
+              </span>
+              <button
+                type="button"
+                onClick={clearCart}
+                className="text-xs font-semibold text-slate-500 transition-colors hover:text-rose-600 cursor-pointer"
+              >
+                Xóa tất cả
+              </button>
             </div>
 
             {items.map(({ product, quantity }) => (
-              <CartLineItem key={product.id} product={product} quantity={quantity} onQuantityChange={(nextQuantity) => updateQuantity(product.id, nextQuantity)} onRemove={() => removeFromCart(product.id)} />
+              <CartLineItem
+                key={product.id}
+                product={product}
+                quantity={quantity}
+                onQuantityChange={(nextQuantity) => updateQuantity(product.id, nextQuantity)}
+                onRemove={() => removeFromCart(product.id)}
+              />
             ))}
 
             <Link to={APP_CONSTANTS.ROUTES.PRODUCTS} className="self-start">
-              <Button type="button" variant="ghost" size="sm">← Tiếp tục chọn thêm sản phẩm</Button>
+              <Button type="button" variant="ghost" size="sm">
+                <ArrowLeft size={14} weight="bold" />
+                Tiếp tục chọn kênh
+              </Button>
             </Link>
           </section>
 
@@ -87,16 +107,18 @@ export default function CartPage() {
         </div>
       ) : (
         <EmptyState
-          icon={<CartIcon />}
+          icon={<ShoppingCart size={26} weight="duotone" />}
           title="Giỏ hàng của bạn đang trống"
-          description="Chưa có tài khoản AI nào được thêm vào giỏ hàng. Hãy khám phá danh sách các tài khoản AI chất lượng cao ngay!"
-          action={<Link to={APP_CONSTANTS.ROUTES.PRODUCTS}><Button type="button" size="lg" variant="primary">Khám Phá Sản Phẩm Ngay</Button></Link>}
+          description="Chưa có tài khoản TikTok nào được thêm vào giỏ hàng. Hãy khám phá sàn kênh để chọn tài khoản phù hợp."
+          action={
+            <Link to={APP_CONSTANTS.ROUTES.PRODUCTS}>
+              <Button type="button" size="lg" variant="primary">
+                Khám phá sàn kênh
+              </Button>
+            </Link>
+          }
         />
       )}
     </PageContainer>
   );
-}
-
-function CartIcon() {
-  return <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1" /><circle cx="19" cy="20" r="1" /><path d="M2 3h2l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L21 7H5" /></svg>;
 }

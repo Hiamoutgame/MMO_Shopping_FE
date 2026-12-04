@@ -1,3 +1,4 @@
+import { MagnifyingGlass, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { cn } from '../../common/libs/cn';
 
 export interface CatalogFilterOption {
@@ -27,30 +28,33 @@ export function ProductCatalogSidebar({
   return (
     <aside
       className={cn(
-        'w-full shrink-0 rounded-[14px] border border-[#26334b] bg-[#0b1020] p-4 text-[#f8fafc] shadow-[0_18px_36px_rgba(0,0,0,0.36)] lg:w-[208px]',
+        'w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xs lg:w-64',
         className
       )}
     >
       <div className="mb-4">
-        <div className="font-mono text-[10px] font-extrabold uppercase tracking-[1.8px] text-[#9ba8ff]">
-          Bộ lọc / Trực tiếp
-        </div>
-        <h2 className="mt-2 text-[18px] font-extrabold leading-tight">Lọc sản phẩm</h2>
+        <h2 className="text-base font-extrabold text-slate-900">Bộ lọc sàn kênh</h2>
+        <p className="mt-0.5 text-xs text-slate-500">Tìm theo tên hoặc lọc theo danh mục</p>
       </div>
 
-      <label className="mb-4 block">
-        <span className="sr-only">Tìm sản phẩm trong bộ lọc</span>
+      <label className="relative mb-5 block">
+        <span className="sr-only">Tìm kênh trong bộ lọc</span>
+        <MagnifyingGlass
+          size={16}
+          weight="regular"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+        />
         <input
           type="search"
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Tìm ChatGPT, Canva..."
-          className="h-10 w-full rounded-[10px] border border-[#1d2940] bg-[#07080d] px-3 text-[12px] font-semibold text-[#f8fafc] outline-none transition-colors placeholder:text-[#657089] focus:border-[#35ffb1]/60"
+          placeholder="Tìm theo chủ đề, từ khóa..."
+          className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white"
         />
       </label>
 
       <div className="space-y-1">
-        <div className="mb-2 font-mono text-[10px] font-extrabold uppercase tracking-[1.7px] text-[#9ba8ff]">
+        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           Danh mục
         </div>
         {categories.map((category) => {
@@ -62,33 +66,25 @@ export function ProductCatalogSidebar({
               type="button"
               onClick={() => onCategoryChange(category.key)}
               className={cn(
-                'flex h-9 w-full items-center justify-between rounded-[9px] px-3 text-left text-[12px] font-bold transition-colors',
+                'flex h-9 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold transition-colors cursor-pointer',
                 isActive
-                  ? 'border border-[#243451] bg-[#121a2e] text-white'
-                  : 'border border-transparent text-[#7f8ba5] hover:bg-white/[0.04] hover:text-white'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               )}
             >
               <span>{category.label}</span>
-              {isActive && <span className="h-1.5 w-1.5 rounded-full bg-[#35ffb1] shadow-[0_0_10px_#35ffb1]" />}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-5 rounded-[10px] border border-[#1d2940] bg-[#07080d] p-3">
-        <div className="font-mono text-[10px] font-extrabold uppercase tracking-[1.5px] text-[#9ba8ff]">
-          Khoảng giá
-        </div>
-        <div className="mt-2 font-mono text-[16px] font-extrabold text-white">15k - 700k</div>
-        <div className="mt-1 text-[11px] font-medium text-[#7f8ba5]">Giá niêm yết, giao ngay</div>
-      </div>
-
       <button
         type="button"
         onClick={onReset}
-        className="mt-4 h-9 w-full rounded-[10px] border border-[#1d2940] bg-[#07080d] text-[12px] font-extrabold text-[#cbd5e1] transition-colors hover:border-[#35ffb1]/40 hover:text-white"
+        className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
       >
-        Đặt lại bộ lọc
+        <ArrowCounterClockwise size={14} weight="bold" />
+        <span>Đặt lại bộ lọc</span>
       </button>
     </aside>
   );
