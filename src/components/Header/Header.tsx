@@ -38,14 +38,14 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 w-full border-b border-sky-300/15 bg-[#060a17]/75 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Left: Brand */}
         <Link to={APP_CONSTANTS.ROUTES.HOME} className="flex items-center gap-2.5 shrink-0 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs transition-transform group-hover:scale-105">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0ea5e9] to-[#2563eb] text-white shadow-[0_0_20px_rgba(14,165,233,0.35)] transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-105">
             <Storefront size={20} weight="duotone" />
           </div>
-          <span className="text-base font-extrabold tracking-tight text-slate-900">
+          <span className="text-base font-extrabold tracking-tight text-[#f1f5ff]">
             MMO Shopping
           </span>
         </Link>
@@ -58,10 +58,10 @@ export function Header() {
               to={link.path}
               className={({ isActive }) =>
                 cn(
-                  'whitespace-nowrap px-3.5 py-2 rounded-full text-sm transition-colors',
+                  'whitespace-nowrap px-3.5 py-2 rounded-full text-sm transition-[background-color,color,border-color] duration-150',
                   isActive
-                    ? 'bg-emerald-50 text-emerald-700 font-bold'
-                    : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-100'
+                    ? 'bg-sky-400/15 text-sky-300 border border-sky-400/30 font-bold'
+                    : 'text-[#b4c2e0] font-medium border border-transparent hover:text-white hover:bg-white/5'
                 )
               }
             >
@@ -75,11 +75,11 @@ export function Header() {
           <Link
             aria-label="Giỏ hàng"
             to={APP_CONSTANTS.ROUTES.CART}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-sky-300/20 bg-[#0b1328]/80 text-[#d8e3ff] transition-[background-color,border-color,color] duration-150 hover:bg-[#132042] hover:border-sky-300/40 hover:text-white"
           >
             <ShoppingCart size={18} weight="regular" />
             {totalItems > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white shadow-xs">
+              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-sky-400 text-[10px] font-extrabold tabular-nums text-slate-950 shadow-[0_0_10px_rgba(56,189,248,0.5)]">
                 {totalItems}
               </span>
             )}
@@ -87,7 +87,7 @@ export function Header() {
 
           {isAuthenticated ? (
             <>
-              <span className="hidden sm:block max-w-[140px] truncate text-sm font-semibold text-slate-700">
+              <span className="hidden sm:block max-w-[140px] truncate text-sm font-semibold text-[#d8e3ff]">
                 {user?.displayName || user?.email}
               </span>
               {user?.role === 'admin' && (
@@ -121,7 +121,7 @@ export function Header() {
             aria-label="Mở điều hướng"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((value) => !value)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 lg:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-sky-300/20 bg-[#0b1328]/80 text-[#d8e3ff] lg:hidden cursor-pointer"
           >
             {mobileOpen ? <X size={18} weight="bold" /> : <List size={18} weight="bold" />}
           </button>
@@ -130,7 +130,7 @@ export function Header() {
 
       {/* Mobile Dropdown */}
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-3 shadow-lg lg:hidden">
+        <div className="border-t border-sky-300/15 bg-[#070c1b]/95 backdrop-blur-md px-4 py-3 shadow-lg lg:hidden">
           <nav className="grid gap-1">
             {navLinks.map((link) => (
               <NavLink
@@ -141,8 +141,8 @@ export function Header() {
                   cn(
                     'rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
                     isActive
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-sky-400/15 text-sky-300'
+                      : 'text-[#b4c2e0] hover:bg-white/5 hover:text-white'
                   )
                 }
               >
@@ -150,7 +150,7 @@ export function Header() {
               </NavLink>
             ))}
           </nav>
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 sm:hidden">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sky-300/15 pt-3 sm:hidden">
             {isAuthenticated ? (
               <>
                 {user?.role === 'admin' && (

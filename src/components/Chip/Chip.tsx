@@ -8,17 +8,17 @@ export interface ChipProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Chip({ status = 'online', dot = false, className, children, ...props }: ChipProps) {
   const badgeStyle = {
-    online: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    offline: 'bg-amber-50 border-amber-200 text-amber-700',
-    out_of_stock: 'bg-rose-50 border-rose-200 text-rose-700',
-    default: 'bg-slate-100 border-slate-200 text-slate-700',
+    online: 'bg-sky-400/15 border-sky-400/30 text-sky-200',
+    offline: 'bg-amber-400/15 border-amber-400/30 text-amber-200',
+    out_of_stock: 'bg-rose-400/15 border-rose-400/30 text-rose-200',
+    default: 'bg-slate-400/15 border-slate-400/25 text-[#b4c2e0]',
   };
 
   const dotColor = {
-    online: 'bg-emerald-500',
-    offline: 'bg-amber-500',
-    out_of_stock: 'bg-rose-500',
-    default: 'bg-slate-500',
+    online: 'bg-sky-400',
+    offline: 'bg-amber-400',
+    out_of_stock: 'bg-rose-400',
+    default: 'bg-slate-400',
   };
 
   return (

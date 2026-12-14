@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Storefront } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { mapProductDto } from '../common/mapping/catalog';
@@ -30,6 +30,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const forceNextFetchRef = useRef(false);
 
   const addToCart = useCartStore((state) => state.addToCart);
 
@@ -52,13 +53,18 @@ export default function ProductsPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const force = forceNextFetchRef.current;
+    forceNextFetchRef.current = false;
     (async () => {
       try {
-        const result = await catalogApi.listProducts({
-          page,
-          pageSize: PAGE_SIZE,
-          categoryId: selectedCategory !== ALL_CATEGORY ? selectedCategory : undefined,
-        });
+        const result = await catalogApi.listProducts(
+          {
+            page,
+            pageSize: PAGE_SIZE,
+            categoryId: selectedCategory !== ALL_CATEGORY ? selectedCategory : undefined,
+          },
+          force ? { force: true } : undefined
+        );
         if (cancelled) return;
         setProducts(result.items.map(mapProductDto));
         setTotalPages(result.totalPages);
@@ -119,13 +125,14 @@ export default function ProductsPage() {
   };
 
   const handleRetry = () => {
+    forceNextFetchRef.current = true;
     setLoading(true);
     setError(null);
     setReloadKey((key) => key + 1);
   };
 
   return (
-    <div className="w-full bg-[#F8FAFC] py-8 text-slate-900">
+    <div className="w-full py-8 text-[#f1f5ff]">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-start lg:px-8">
         <ProductCatalogSidebar
           categories={categoryOptions}
@@ -138,10 +145,10 @@ export default function ProductsPage() {
 
         <main className="min-w-0 flex-1">
           <header className="mb-6 flex flex-col gap-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-3xl">
               Sàn tài khoản TikTok
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#b4c2e0]">
               Mỗi ô là một tài khoản cụ thể kèm ảnh kiểm chứng từ chủ shop.
             </p>
           </header>
@@ -151,18 +158,18 @@ export default function ProductsPage() {
               {[0, 1, 2, 3, 4, 5].map((item) => (
                 <div
                   key={item}
-                  className="h-[310px] animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+                  className="galaxy-glass h-[310px] animate-pulse rounded-2xl p-4"
                 >
-                  <div className="aspect-[4/3] w-full rounded-xl bg-slate-100" />
-                  <div className="mt-4 h-4 w-2/3 rounded bg-slate-100" />
-                  <div className="mt-2 h-5 w-1/2 rounded bg-slate-100" />
+                  <div className="aspect-[4/3] w-full rounded-xl bg-white/5" />
+                  <div className="mt-4 h-4 w-2/3 rounded bg-white/5" />
+                  <div className="mt-2 h-5 w-1/2 rounded bg-white/5" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 text-center shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">Không thể tải danh sách kênh</h2>
-              <p className="mt-2 max-w-md text-sm text-slate-600">{error}</p>
+            <div className="galaxy-glass flex min-h-[260px] flex-col items-center justify-center rounded-2xl px-6 text-center">
+              <h2 className="text-base font-bold text-[#f1f5ff]">Không thể tải danh sách kênh</h2>
+              <p className="mt-2 max-w-md text-sm text-[#b4c2e0]">{error}</p>
               <Button type="button" variant="primary" size="sm" onClick={handleRetry} className="mt-4">
                 Thử lại
               </Button>
@@ -182,10 +189,10 @@ export default function ProductsPage() {
               ))}
             </div>
           ) : (
-            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 text-center shadow-xs">
-              <Storefront size={36} weight="duotone" className="mb-3 text-slate-400" />
-              <h2 className="text-base font-bold text-slate-900">Không có kênh phù hợp</h2>
-              <p className="mt-1.5 max-w-md text-sm text-slate-600">
+            <div className="galaxy-glass flex min-h-[260px] flex-col items-center justify-center rounded-2xl px-6 text-center">
+              <Storefront size={36} weight="duotone" className="mb-3 text-sky-300/70" />
+              <h2 className="text-base font-bold text-[#f1f5ff]">Không có kênh phù hợp</h2>
+              <p className="mt-1.5 max-w-md text-sm text-[#b4c2e0]">
                 Thử đổi từ khóa hoặc đặt lại bộ lọc để xem toàn bộ sàn kênh.
               </p>
               <Button
@@ -208,10 +215,10 @@ export default function ProductsPage() {
                   type="button"
                   onClick={() => handlePageChange(pageNumber)}
                   className={cn(
-                    'h-9 w-9 rounded-full border text-sm font-bold transition-colors cursor-pointer',
+                    'h-9 w-9 rounded-full border text-sm font-bold tabular-nums transition-colors cursor-pointer',
                     page === pageNumber
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'border-sky-400 bg-sky-500 text-slate-950'
+                      : 'border-sky-300/20 bg-[#0b1328]/80 text-[#b4c2e0] hover:bg-[#142042] hover:text-white'
                   )}
                 >
                   {pageNumber}
