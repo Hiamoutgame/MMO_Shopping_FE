@@ -5,6 +5,7 @@ import {
   Broadcast,
   CheckCircle,
   Headset,
+  Heart,
   Lightning,
   Minus,
   Plus,
@@ -15,11 +16,15 @@ import { shoppingApi } from '../common/apis/shoppingApi';
 import { mapProductDto } from '../common/mapping/catalog';
 import type { Product, ProductVariant } from '../common/models/product';
 import { formatCurrency } from '../common/libs/formatter';
+import { readApiError } from '../common/libs/apiError';
+import { loginPathFor } from '../common/libs/returnTo';
 import { useAuthStore } from '../common/stores/useAuthStore';
+import { useFavoritesStore } from '../common/stores/useFavoritesStore';
 import { Button } from '../components/Button/Button';
 import { Chip } from '../components/Chip/Chip';
 import { InfoCard } from '../components/InfoCard/InfoCard';
-import { useCartStore } from '../common/stores/useCartStore';
+import { useAddToCart } from '../hooks/useAddToCart';
+import { CartNotice } from '../components/CartNotice/CartNotice';
 import { APP_CONSTANTS } from '../common/const/app';
 import { getProductStatusLabel } from '../common/libs/productCatalog';
 import { cn } from '../common/libs/cn';
@@ -47,10 +52,38 @@ export default function ProductDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
-  const addToCart = useCartStore((state) => state.addToCart);
+  const { addToCart, pending: adding, notice } = useAddToCart();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
+  const pendingFavoriteIds = useFavoritesStore((state) => state.pendingIds);
+  const ensureFavoritesLoaded = useFavoritesStore((state) => state.ensureLoaded);
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const viewRecordedRef = useRef(false);
   const forceNextFetchRef = useRef(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void ensureFavoritesLoaded();
+    }
+  }, [isAuthenticated, ensureFavoritesLoaded]);
+
+  const isFavorite = Boolean(id && isAuthenticated && favoriteIds.includes(id));
+  const favoritePending = Boolean(id && pendingFavoriteIds.includes(id));
+
+  const handleToggleFavorite = async () => {
+    if (!id) return;
+    if (!isAuthenticated) {
+      navigate(loginPathFor(`/products/${id}`));
+      return;
+    }
+    setFavoriteError(null);
+    try {
+      await toggleFavorite(id);
+    } catch (err) {
+      setFavoriteError(readApiError(err, 'Không thể cập nhật trạng thái yêu thích.'));
+    }
+  };
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -64,7 +97,10 @@ export default function ProductDetailPage() {
         if (cancelled) return;
         const mapped = mapProductDto(result.product);
         setProduct(mapped);
-        setSelectedVariantId(mapped.variants?.[0]?.id ?? null);
+        const variants = mapped.variants ?? [];
+        setSelectedVariantId(
+          (variants.find((variant) => variant.availableQuantity > 0) ?? variants[0])?.id ?? null,
+        );
         setNotFound(false);
         setError(null);
       } catch (err) {
@@ -73,7 +109,7 @@ export default function ProductDetailPage() {
         if (apiError.status === 404) {
           setNotFound(true);
         } else {
-          setError(err instanceof Error ? err.message : 'Không thể tải thông tin kênh.');
+          setError(readApiError(err, 'Không thể tải thông tin kênh.'));
         }
       } finally {
         if (!cancelled) {
@@ -117,15 +153,16 @@ export default function ProductDetailPage() {
     setQuantity(1);
   };
 
-  const handleAddToCart = () => {
-    if (!product) return;
-    addToCart(product, quantity);
+  const maxQuantity = selectedVariant?.availableQuantity ?? 0;
+  const canBuy = maxQuantity > 0 && !adding;
+
+  const handleAddToCart = async () => {
+    if (!product || !selectedVariant) return false;
+    return addToCart(selectedVariant.id, quantity, product.name);
   };
 
-  const handleBuyNow = () => {
-    if (!product) return;
-    addToCart(product, quantity);
-    navigate(APP_CONSTANTS.ROUTES.CART);
+  const handleBuyNow = async () => {
+    if (await handleAddToCart()) navigate(APP_CONSTANTS.ROUTES.CART);
   };
 
   const handleRetry = () => {
@@ -317,20 +354,55 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   aria-label="Tăng số lượng"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#d8e3ff] hover:bg-white/10 cursor-pointer"
+                  onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+                  disabled={quantity >= maxQuantity}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#d8e3ff] hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus size={14} weight="bold" />
                 </button>
               </div>
+              <span className="text-xs text-[#9fb0d4]">
+                {maxQuantity > 0 ? `Còn ${maxQuantity}` : 'Hết hàng'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Button size="lg" variant="secondary" onClick={handleAddToCart}>
+            <CartNotice notice={notice} />
+            {favoriteError && (
+              <div
+                className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+                role="alert"
+              >
+                {favoriteError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <Button
+                size="lg"
+                variant="secondary"
+                disabled={!canBuy}
+                onClick={() => void handleAddToCart()}
+              >
                 Thêm vào giỏ
               </Button>
-              <Button size="lg" variant="primary" onClick={handleBuyNow}>
+              <Button
+                size="lg"
+                variant="primary"
+                disabled={!canBuy}
+                onClick={() => void handleBuyNow()}
+              >
                 Mua ngay
+              </Button>
+              <Button
+                size="lg"
+                variant="secondary"
+                disabled={favoritePending}
+                aria-label={isFavorite ? 'Bỏ khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'}
+                onClick={() => void handleToggleFavorite()}
+                className={isFavorite ? 'border-rose-400/50 bg-rose-500/15 text-rose-200' : undefined}
+              >
+                <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} className={isFavorite ? 'text-rose-300' : undefined} />
+                {isFavorite ? 'Đã thích' : 'Yêu thích'}
               </Button>
             </div>
           </div>

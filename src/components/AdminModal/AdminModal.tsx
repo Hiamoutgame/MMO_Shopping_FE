@@ -32,7 +32,7 @@ export function AdminModal({
             )}
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Dong
+            Đóng
           </Button>
         </header>
         <div className="mt-5">{children}</div>

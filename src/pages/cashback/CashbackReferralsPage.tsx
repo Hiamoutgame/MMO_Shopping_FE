@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { cashbackApi } from '../../common/apis/cashbackApi';
+import { readApiError } from '../../common/libs/apiError';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import type { ApiError } from '../../common/models/common';
 import type { CashbackReferralSummary } from '../../common/models/cashback';
@@ -19,7 +20,7 @@ export default function CashbackReferralsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    cashbackApi.getReferrals({ level, page: 1, perPage: 20 }).then((value) => { if (!cancelled) { setData(value); setError(''); } }).catch((reason: ApiError) => { if (reason.errorCode === 'CASHBACK_REAUTH_REQUIRED') requireReconnect(); if (!cancelled) setError(reason.message || 'Không thể tải dữ liệu giới thiệu.'); }).finally(() => { if (!cancelled) setLoading(false); });
+    cashbackApi.getReferrals({ level, page: 1, perPage: 20 }).then((value) => { if (!cancelled) { setData(value); setError(''); } }).catch((reason: unknown) => { const apiError = reason as ApiError; if (apiError.errorCode === 'CASHBACK_REAUTH_REQUIRED') requireReconnect(); if (!cancelled) setError(readApiError(reason, 'Không thể tải dữ liệu giới thiệu.')); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [level, reloadKey, requireReconnect]);
 

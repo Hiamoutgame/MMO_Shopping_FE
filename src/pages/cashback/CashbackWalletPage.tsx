@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { cashbackApi } from '../../common/apis/cashbackApi';
+import { readApiError } from '../../common/libs/apiError';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import { normalizeCashbackPage } from '../../common/mapping/cashback';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -38,7 +39,7 @@ export default function CashbackWalletPage() {
       } catch (reason) {
         const apiError = reason as ApiError;
         if (apiError.errorCode === 'CASHBACK_REAUTH_REQUIRED') requireReconnect();
-        if (!cancelled) setError(apiError.message || 'Không thể tải ví hoàn phí.');
+        if (!cancelled) setError(readApiError(reason, 'Không thể tải ví hoàn phí.'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -78,7 +79,7 @@ export default function CashbackWalletPage() {
             <table className="w-full min-w-[620px] text-left text-sm">
               <thead className="text-xs uppercase text-[#566079]"><tr><th className="py-3">Thời gian</th><th>Loại</th><th>Mô tả</th><th className="text-right">Thay đổi</th><th className="text-right">Số dư</th></tr></thead>
               <tbody className="divide-y divide-white/5">
-                {logs.items.map((log, index) => <tr key={log.id || `${log.createdAt}-${index}`}><td className="py-3 text-[#94A3B8]">{log.createdAt ? formatDateTime(log.createdAt) : '—'}</td><td className="font-mono text-xs text-[#DCE4F8]">{log.type}</td><td className="text-[#94A3B8]">{log.description || '—'}</td><td className={`text-right font-bold ${log.isCredit ? 'text-[#35FFB1]' : 'text-[#FF7B7B]'}`}>{log.isCredit ? '+' : ''}{formatCurrency(log.amountChange)}</td><td className="text-right text-white">{formatCurrency(log.amountAfter)}</td></tr>)}
+                {logs.items.map((log, index) => <tr key={log.id || `${log.createdAt}-${index}`}><td className="py-3 text-[#94A3B8]">{log.createdAt ? formatDateTime(log.createdAt) : '—'}</td><td className="text-xs text-[#DCE4F8]">{log.description || (log.isCredit ? 'Cộng tiền' : 'Trừ tiền')}</td><td className="text-[#94A3B8]">{log.description || '—'}</td><td className={`text-right font-bold ${log.isCredit ? 'text-[#35FFB1]' : 'text-[#FF7B7B]'}`}>{log.isCredit ? '+' : ''}{formatCurrency(log.amountChange)}</td><td className="text-right text-white">{formatCurrency(log.amountAfter)}</td></tr>)}
               </tbody>
             </table>
           </div>

@@ -39,7 +39,7 @@ export function RequireAdmin({ children }: RequireAdminProps) {
       <div className="flex min-h-screen items-center justify-center bg-[#07080D] px-6 text-center">
         <div className="max-w-md rounded-2xl border border-white/10 bg-[#0C101CEE] p-8">
           <div className="font-mono text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#FF5C5C]">
-            403 Forbidden
+            403 — Từ chối truy cập
           </div>
           <h1 className="mt-3 text-xl font-bold text-white">Bạn không có quyền truy cập</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">

@@ -4,12 +4,8 @@ export type ProductUiStatus = 'online' | 'offline' | 'out_of_stock';
 
 export interface ProductVariant {
   id: string;
-  sku: string;
   name: string;
   price: Money;
-  currency: string;
-  status: 'ACTIVE' | 'INACTIVE';
-  fulfillmentType: string;
   availableQuantity: number;
 }
 

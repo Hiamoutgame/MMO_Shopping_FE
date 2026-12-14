@@ -1,8 +1,9 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { identityApi } from '../common/apis/identityApi';
 import { session } from '../common/apis/session';
+import { warrantyApi } from '../common/apis/warrantyApi';
 import { Button } from '../components/Button/Button';
 import { cn } from '../common/libs/cn';
 import { APP_CONSTANTS } from '../common/const/app';
@@ -10,18 +11,28 @@ import { APP_CONSTANTS } from '../common/const/app';
 interface AdminNavItem {
   label: string;
   path: string;
+  showPendingBadge?: boolean;
 }
 
 const ADMIN_NAV: AdminNavItem[] = [
-  { label: 'Dashboard', path: '/admin' },
+  { label: 'Tổng quan', path: '/admin' },
   { label: 'Tài khoản', path: '/admin/accounts' },
-  { label: 'Catalog', path: '/admin/catalog' },
+  { label: 'Sản phẩm', path: '/admin/catalog' },
   { label: 'Kho hàng', path: '/admin/inventory' },
   { label: 'Đơn hàng', path: '/admin/orders' },
-  { label: 'Voucher', path: '/admin/vouchers' },
-  { label: 'Chung sức', path: '/admin/chung-suc' },
+  { label: 'Khiếu nại', path: '/admin/claims', showPendingBadge: true },
+  { label: 'Yêu cầu hỗ trợ', path: '/admin/tickets' },
+  { label: 'Mã giảm giá', path: '/admin/vouchers' },
+  { label: 'Mùa / Sự kiện', path: '/admin/seasons' },
+  { label: 'Gói sản phẩm', path: '/admin/packages' },
+  { label: 'Nhập hàng & Vốn', path: '/admin/purchase' },
+  { label: 'Lợi nhuận', path: '/admin/profit' },
+  { label: 'Bán thử', path: '/admin/test-campaigns' },
+  { label: 'Buff tương tác', path: '/admin/buff' },
   { label: 'Tài chính', path: '/admin/finance' },
-  { label: 'Audit logs', path: '/admin/audit-logs' },
+  { label: 'Kết nối công cụ', path: '/admin/integrations' },
+  { label: 'Nhật ký hoạt động', path: '/admin/activity-logs' },
+  { label: 'Nhật ký quản trị', path: '/admin/audit-logs' },
 ];
 
 export interface AdminLayoutProps {
@@ -33,6 +44,26 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingClaimsCount, setPendingClaimsCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCount = () => {
+      warrantyApi
+        .getAdminPendingCount()
+        .then((count) => {
+          if (!cancelled) setPendingClaimsCount(count);
+        })
+        .catch(() => undefined);
+    };
+
+    loadCount();
+    window.addEventListener('mmo:claims-updated', loadCount);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('mmo:claims-updated', loadCount);
+    };
+  }, []);
 
   const handleLogout = async () => {
     const refreshToken = session.getRefreshToken();
@@ -66,14 +97,19 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'block rounded-[10px] px-3 py-2 text-[13px] transition-colors',
+                    'flex items-center justify-between rounded-[10px] px-3 py-2 text-[13px] transition-colors',
                     isActive
                       ? 'bg-[#162033CC] font-bold text-[#F8FAFC]'
-                      : 'font-medium text-[#94A3B8] hover:bg-white/5 hover:text-[#DCE4F8]',
+                      : 'font-medium text-[#94A3B8] hover:bg-white/5 hover:text-[#DCE4F8]'
                   )
                 }
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.showPendingBadge && pendingClaimsCount > 0 && (
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                    {pendingClaimsCount}
+                  </span>
+                )}
               </NavLink>
             </li>
           ))}
@@ -112,9 +148,9 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-[10px] border border-white/10 px-3 py-2 text-[13px] font-bold text-[#DCE4F8] lg:hidden"
+            className="min-h-11 rounded-[10px] border border-white/10 px-3 py-2 text-[13px] font-bold text-[#DCE4F8] lg:hidden"
           >
-            Menu
+            Trình đơn
           </button>
           <span className="hidden font-mono text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#566079] lg:block">
             Quản trị hệ thống

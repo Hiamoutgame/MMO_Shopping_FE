@@ -45,13 +45,8 @@ export interface MeResponseDto {
   id: string;
   email: string;
   name: string | null;
-  phone: string | null;
   status: UserStatus;
-  lastLoginAt: string | null;
-  createdAt: string;
-  updatedAt: string;
   role: {
-    id: string;
     code: string;
     name: string;
   } | null;

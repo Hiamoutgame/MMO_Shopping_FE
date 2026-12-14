@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { readApiError } from '../common/libs/apiError';
 import { registerSchema } from '../common/libs/validation';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { identityApi } from '../common/apis/identityApi';
@@ -61,9 +62,9 @@ export default function RegisterPage() {
     } catch (error) {
       const apiError = error as ApiError;
       if (apiError.errorCode === 'EMAIL_ALREADY_EXISTS') {
-        setErrors({ email: apiError.message || 'Email đã tồn tại.' });
+        setErrors({ email: readApiError(error, 'Email đã được sử dụng.') });
       } else {
-        setErrors({ confirmPassword: apiError.message || 'Đăng ký thất bại.' });
+        setErrors({ confirmPassword: readApiError(error, 'Đăng ký thất bại.') });
       }
     } finally {
       setLoading(false);

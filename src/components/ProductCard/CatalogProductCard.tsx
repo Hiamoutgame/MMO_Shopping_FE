@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Broadcast, ShoppingCart } from '@phosphor-icons/react';
+import { Broadcast, Heart, ShoppingCart } from '@phosphor-icons/react';
 import type { Product } from '../../common/models/product';
 import { formatCurrency } from '../../common/libs/formatter';
 import { cn } from '../../common/libs/cn';
@@ -12,6 +12,9 @@ export interface CatalogProductCardProps {
   accentColor?: string;
   statusLabel: string;
   onAddToCart?: (product: Product) => void;
+  isFavorite?: boolean;
+  favoritePending?: boolean;
+  onToggleFavorite?: (product: Product) => void;
   className?: string;
 }
 
@@ -20,6 +23,9 @@ export function CatalogProductCard({
   categoryLabel,
   statusLabel,
   onAddToCart,
+  isFavorite = false,
+  favoritePending = false,
+  onToggleFavorite,
   className,
 }: CatalogProductCardProps) {
   const isAvailable = product.status === 'online';
@@ -31,7 +37,8 @@ export function CatalogProductCard({
         className
       )}
     >
-      <Link to={`/products/${product.id}`} className="block overflow-hidden bg-[#070d1f]">
+      <div className="relative overflow-hidden bg-[#070d1f]">
+        <Link to={`/products/${product.id}`} className="block overflow-hidden bg-[#070d1f]">
         {product.imageUrl ? (
           <img
             src={product.imageUrl}
@@ -45,7 +52,29 @@ export function CatalogProductCard({
             <span className="text-xs font-medium">Chưa có ảnh kênh</span>
           </div>
         )}
-      </Link>
+        </Link>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            disabled={favoritePending}
+            aria-label={isFavorite ? 'Bỏ khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'}
+            title={isFavorite ? 'Bỏ thích' : 'Yêu thích'}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleFavorite(product);
+            }}
+            className={cn(
+              'absolute top-2.5 right-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60',
+              isFavorite
+                ? 'border-rose-400/50 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+                : 'border-white/20 bg-[#070d1f]/80 text-[#cbd5e1] hover:border-rose-300/40 hover:text-rose-200'
+            )}
+          >
+            <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} />
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div>

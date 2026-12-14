@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { List, ShoppingCart, Storefront, X } from '@phosphor-icons/react';
 import { APP_CONSTANTS, FEATURE_FLAGS } from '../../common/const/app';
-import { useCartStore } from '../../common/stores/useCartStore';
+import { selectCartCount, useCartStore } from '../../common/stores/useCartStore';
 import { useAuthStore } from '../../common/stores/useAuthStore';
+import { useFavoritesStore } from '../../common/stores/useFavoritesStore';
 import { identityApi } from '../../common/apis/identityApi';
 import { session } from '../../common/apis/session';
 import { Button } from '../Button/Button';
@@ -11,7 +12,7 @@ import { cn } from '../../common/libs/cn';
 
 export function Header() {
   const navigate = useNavigate();
-  const totalItems = useCartStore((state) => state.getTotalItems());
+  const totalItems = useCartStore(selectCartCount);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
@@ -20,7 +21,12 @@ export function Header() {
   const navLinks = [
     { label: 'Sàn kênh TikTok', path: APP_CONSTANTS.ROUTES.PRODUCTS },
     { label: 'Buff tương tác', path: APP_CONSTANTS.ROUTES.BUFF },
-    ...(isAuthenticated ? [{ label: 'Ví của tôi', path: APP_CONSTANTS.ROUTES.WALLET }] : []),
+    ...(isAuthenticated
+      ? [
+          { label: 'Đơn hàng', path: APP_CONSTANTS.ROUTES.ORDERS },
+          { label: 'Ví của tôi', path: APP_CONSTANTS.ROUTES.WALLET },
+        ]
+      : []),
     { label: 'Chính sách', path: APP_CONSTANTS.ROUTES.POLICY },
     { label: 'Liên hệ', path: APP_CONSTANTS.ROUTES.CONTACT },
     ...(FEATURE_FLAGS.CASHBACK ? [{ label: 'Hoàn phí', path: APP_CONSTANTS.ROUTES.CASHBACK }] : []),
@@ -33,6 +39,7 @@ export function Header() {
     } catch {
       // Luôn dọn local session kể cả khi API lỗi.
     }
+    useFavoritesStore.getState().reset();
     clearAuth();
     navigate(APP_CONSTANTS.ROUTES.PRODUCTS, { replace: true });
   };
@@ -87,9 +94,25 @@ export function Header() {
 
           {isAuthenticated ? (
             <>
-              <span className="hidden sm:block max-w-[140px] truncate text-sm font-semibold text-[#d8e3ff]">
+              <Link
+                className="hidden sm:block text-sm font-semibold text-[#b4c2e0] transition-colors hover:text-white"
+                to={APP_CONSTANTS.ROUTES.FAVORITES}
+              >
+                Đã thích
+              </Link>
+              <Link
+                className="hidden sm:block text-sm font-semibold text-[#b4c2e0] transition-colors hover:text-white"
+                to={APP_CONSTANTS.ROUTES.TICKETS}
+              >
+                Hỗ trợ
+              </Link>
+              <Link
+                className="hidden sm:block max-w-[140px] truncate text-sm font-semibold text-[#d8e3ff] transition-colors hover:text-sky-300"
+                to={APP_CONSTANTS.ROUTES.ACCOUNT}
+                title="Tài khoản của tôi"
+              >
                 {user?.displayName || user?.email}
-              </span>
+              </Link>
               {user?.role === 'admin' && (
                 <Link className="hidden sm:block" to={APP_CONSTANTS.ROUTES.ADMIN}>
                   <Button variant="secondary" size="sm">
@@ -153,6 +176,15 @@ export function Header() {
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sky-300/15 pt-3 sm:hidden">
             {isAuthenticated ? (
               <>
+                <Link to={APP_CONSTANTS.ROUTES.FAVORITES} onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" size="sm">Đã thích</Button>
+                </Link>
+                <Link to={APP_CONSTANTS.ROUTES.TICKETS} onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" size="sm">Hỗ trợ</Button>
+                </Link>
+                <Link to={APP_CONSTANTS.ROUTES.ACCOUNT} onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" size="sm">Tài khoản</Button>
+                </Link>
                 {user?.role === 'admin' && (
                   <Link to={APP_CONSTANTS.ROUTES.ADMIN} onClick={() => setMobileOpen(false)}>
                     <Button variant="secondary" size="sm">Admin</Button>

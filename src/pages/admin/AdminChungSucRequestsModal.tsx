@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { adminChungSucApi } from '../../common/apis/chungSucApi';
 import type {
+  AdminCampaignDto,
   AdminCampaignRequestDto,
-  CampaignDto,
   ParticipantStatus,
 } from '../../common/models/chungSuc';
 import { getAdminErrorMessage } from '../../common/libs/adminForm';
@@ -18,7 +18,7 @@ import { AdminField } from '../../components/AdminForm/AdminForm';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 
 interface Props {
-  campaign: CampaignDto;
+  campaign: AdminCampaignDto;
   onClose: () => void;
 }
 
@@ -30,6 +30,9 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [note, setNote] = useState('');
+  const [externalOrderId, setExternalOrderId] = useState('');
+  const [completedQuantity, setCompletedQuantity] = useState('');
+  const [failedQuantity, setFailedQuantity] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const campaignId = campaign.id;
 
@@ -57,12 +60,30 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
   const changeStatus = async (request: AdminCampaignRequestDto, status: ParticipantStatus) => {
     setBusyId(request.id);
     setError(null);
+    const parsedCompleted =
+      completedQuantity.trim() !== '' && /^\d+$/.test(completedQuantity.trim())
+        ? Number(completedQuantity.trim())
+        : undefined;
+    const parsedFailed =
+      failedQuantity.trim() !== '' && /^\d+$/.test(failedQuantity.trim())
+        ? Number(failedQuantity.trim())
+        : undefined;
     try {
       await adminChungSucApi.updateRequestStatus(request.id, {
         status,
         note: note.trim() || undefined,
+        // BE chỉ nhận mã đơn khi đối soát CHECKING sang PROCESSING.
+        externalOrderId:
+          request.status === 'CHECKING' && status === 'PROCESSING'
+            ? externalOrderId.trim() || undefined
+            : undefined,
+        ...(parsedCompleted !== undefined ? { completedQuantity: parsedCompleted } : {}),
+        ...(parsedFailed !== undefined ? { failedQuantity: parsedFailed } : {}),
       });
       setNote('');
+      setExternalOrderId('');
+      setCompletedQuantity('');
+      setFailedQuantity('');
     } catch (err) {
       // 409: khách vừa hủy hoặc admin khác vừa đổi; tải lại để thấy trạng thái mới.
       setError(getAdminErrorMessage(err, 'Không thể đổi trạng thái yêu cầu.'));
@@ -79,7 +100,7 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
   return (
     <AdminModal
       open
-      title={`Yêu cầu tiếp sức — ${campaign.name}`}
+      title={`Yêu cầu buff: ${campaign.name}`}
       description={`${requests.length} yêu cầu, ${openCount} đang mở. Đổi trạng thái chưa tạo đơn hay trừ ví khách.`}
       onClose={onClose}
     >
@@ -90,6 +111,34 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AdminField
+          label="Số lượng hoàn thành (tuỳ chọn)"
+          type="number"
+          min={0}
+          placeholder="Để trống nếu không đổi"
+          value={completedQuantity}
+          onChange={(e) => setCompletedQuantity(e.target.value)}
+        />
+        <AdminField
+          label="Số lượng thất bại (tuỳ chọn)"
+          type="number"
+          min={0}
+          placeholder="Để trống nếu không đổi"
+          value={failedQuantity}
+          onChange={(e) => setFailedQuantity(e.target.value)}
+        />
+      </div>
+      {requests.some((item) => item.status === 'CHECKING') && (
+        <div className="mt-3">
+          <AdminField
+            label="Mã đơn nhà cung cấp (bắt buộc khi chuyển yêu cầu đang kiểm tra sang đang chạy)"
+            inputMode="numeric"
+            value={externalOrderId}
+            onChange={(e) => setExternalOrderId(e.target.value)}
+          />
+        </div>
+      )}
 
       {error && (
         <div className="mt-3">
@@ -108,7 +157,7 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
               <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Khách</th>
-                  <th className="px-3 py-2 font-semibold">Mã mời</th>
+                  <th className="px-3 py-2 font-semibold">Liên kết</th>
                   <th className="px-3 py-2 font-semibold">SL × giá</th>
                   <th className="px-3 py-2 font-semibold">Trạng thái</th>
                   <th className="px-3 py-2 text-right font-semibold">Chuyển sang</th>
@@ -129,10 +178,10 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
                         </div>
                       </td>
                       <td className="px-3 py-2 font-mono text-[#DCE4F8]">
-                        {request.inviteCodeMasked}
+                        {request.targetMasked}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-[#94A3B8]">
-                        {request.quantity} × {formatCurrency(request.unitPrice)}
+                        {request.completedQuantity}/{request.requestedQuantity} × {formatCurrency(request.unitPrice)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <StatusBadge

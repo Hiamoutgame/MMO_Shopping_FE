@@ -1,19 +1,23 @@
 import { httpClient } from './httpClient';
 import { API_PATHS } from '../const/apiPath';
 import type {
+  AdminCampaignDto,
   AdminCampaignRequestDto,
+  BuffRequestDto,
   CalculatePriceRequest,
   CampaignDto,
   CampaignLifecycleAction,
-  CampaignParticipantDto,
+  CreateBuffRequest,
   CreateCampaignRequest,
-  JoinCampaignRequest,
   MyRequestDto,
   PriceCalculationDto,
-  SeasonDto,
+  ProviderServiceDto,
   UpdateCampaignRequest,
   UpdateRequestStatusRequest,
 } from '../models/chungSuc';
+
+// BE gọi sang nhà cung cấp nên chậm hơn API thường.
+const PROVIDER_TIMEOUT_MS = 40000;
 
 export const chungSucApi = {
   activeCampaigns(): Promise<CampaignDto[]> {
@@ -24,16 +28,16 @@ export const chungSucApi = {
     return httpClient.get<CampaignDto>(API_PATHS.CAMPAIGNS.DETAIL(id));
   },
 
-  join(id: string, payload: JoinCampaignRequest): Promise<CampaignParticipantDto> {
-    return httpClient.post<CampaignParticipantDto>(API_PATHS.CAMPAIGNS.JOIN(id), payload);
+  createRequest(campaignId: string, payload: CreateBuffRequest): Promise<BuffRequestDto> {
+    return httpClient.post<BuffRequestDto>(API_PATHS.CAMPAIGNS.CREATE_REQUEST(campaignId), payload);
   },
 
   myRequests(): Promise<MyRequestDto[]> {
     return httpClient.get<MyRequestDto[]>(API_PATHS.CAMPAIGNS.MY_REQUESTS);
   },
 
-  cancelRequest(requestId: string): Promise<CampaignParticipantDto> {
-    return httpClient.post<CampaignParticipantDto>(API_PATHS.CAMPAIGNS.CANCEL_REQUEST(requestId));
+  cancelRequest(requestId: string): Promise<BuffRequestDto> {
+    return httpClient.post<BuffRequestDto>(API_PATHS.CAMPAIGNS.CANCEL_REQUEST(requestId));
   },
 
   calculatePrice(payload: CalculatePriceRequest): Promise<PriceCalculationDto> {
@@ -42,24 +46,26 @@ export const chungSucApi = {
 };
 
 export const adminChungSucApi = {
-  campaigns(): Promise<CampaignDto[]> {
-    return httpClient.get<CampaignDto[]>(API_PATHS.CAMPAIGNS.LIST);
+  campaigns(): Promise<AdminCampaignDto[]> {
+    return httpClient.get<AdminCampaignDto[]>(API_PATHS.CAMPAIGNS.ADMIN_LIST);
   },
 
-  seasons(): Promise<SeasonDto[]> {
-    return httpClient.get<SeasonDto[]>(API_PATHS.SEASONS.LIST);
+  providerServices(): Promise<ProviderServiceDto[]> {
+    return httpClient.get<ProviderServiceDto[]>(API_PATHS.CAMPAIGNS.PROVIDER_SERVICES, {
+      timeout: PROVIDER_TIMEOUT_MS,
+    });
   },
 
-  createCampaign(payload: CreateCampaignRequest): Promise<CampaignDto> {
-    return httpClient.post<CampaignDto>(API_PATHS.CAMPAIGNS.LIST, payload);
+  createCampaign(payload: CreateCampaignRequest): Promise<AdminCampaignDto> {
+    return httpClient.post<AdminCampaignDto>(API_PATHS.CAMPAIGNS.LIST, payload);
   },
 
-  updateCampaign(id: string, payload: UpdateCampaignRequest): Promise<CampaignDto> {
-    return httpClient.patch<CampaignDto>(API_PATHS.CAMPAIGNS.DETAIL(id), payload);
+  updateCampaign(id: string, payload: UpdateCampaignRequest): Promise<AdminCampaignDto> {
+    return httpClient.patch<AdminCampaignDto>(API_PATHS.CAMPAIGNS.DETAIL(id), payload);
   },
 
-  runLifecycle(id: string, action: CampaignLifecycleAction): Promise<CampaignDto> {
-    return httpClient.post<CampaignDto>(API_PATHS.CAMPAIGNS.LIFECYCLE(id, action));
+  runLifecycle(id: string, action: CampaignLifecycleAction): Promise<AdminCampaignDto> {
+    return httpClient.post<AdminCampaignDto>(API_PATHS.CAMPAIGNS.LIFECYCLE(id, action));
   },
 
   requests(campaignId: string): Promise<AdminCampaignRequestDto[]> {
@@ -69,8 +75,8 @@ export const adminChungSucApi = {
   updateRequestStatus(
     requestId: string,
     payload: UpdateRequestStatusRequest,
-  ): Promise<CampaignParticipantDto> {
-    return httpClient.patch<CampaignParticipantDto>(
+  ): Promise<AdminCampaignRequestDto> {
+    return httpClient.patch<AdminCampaignRequestDto>(
       API_PATHS.CAMPAIGNS.REQUEST_STATUS(requestId),
       payload,
     );

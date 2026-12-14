@@ -1,73 +1,85 @@
 import { create } from 'zustand';
-import type { Product } from '../models/product';
+import type { CartItemDto } from '../models/shopping';
+import { shoppingApi } from '../apis/shoppingApi';
 import { storage } from '../libs/storage';
 import { APP_CONSTANTS } from '../const/app';
+import { useAuthStore } from './useAuthStore';
 
-export interface CartItem {
-  product: Product;
-  quantity: number;
-}
+type CartStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 interface CartState {
-  items: CartItem[];
-  addToCart: (product: Product, quantity?: number) => void;
-  removeFromCart: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
-  clearCart: () => void;
-  getTotalItems: () => number;
-  getTotalPrice: () => number;
+  items: CartItemDto[];
+  status: CartStatus;
+  load: () => Promise<void>;
+  add: (productVariantId: string, quantity: number) => Promise<void>;
+  setQuantity: (itemId: string, quantity: number) => Promise<void>;
+  remove: (itemId: string) => Promise<void>;
+  clear: () => Promise<void>;
+  reset: () => void;
 }
 
-const initialItems = storage.get<CartItem[]>(APP_CONSTANTS.STORAGE_KEYS.CART_STATE, []) || [];
+let cartGeneration = 0;
 
 export const useCartStore = create<CartState>((set, get) => ({
-  items: initialItems,
+  items: [],
+  status: 'idle',
 
-  addToCart: (product, quantity = 1) => {
-    const currentItems = get().items;
-    const existingIndex = currentItems.findIndex((item) => item.product.id === product.id);
-
-    let updatedItems: CartItem[];
-    if (existingIndex > -1) {
-      updatedItems = [...currentItems];
-      updatedItems[existingIndex].quantity += quantity;
-    } else {
-      updatedItems = [...currentItems, { product, quantity }];
+  load: async () => {
+    const generation = cartGeneration;
+    set({ status: 'loading' });
+    try {
+      const { cart } = await shoppingApi.getCart();
+      // Đã đổi tài khoản trong lúc chờ: bỏ kết quả cũ.
+      if (generation !== cartGeneration) return;
+      set({ items: cart.items, status: 'ready' });
+    } catch {
+      if (generation === cartGeneration) set({ status: 'error' });
     }
-
-    storage.set(APP_CONSTANTS.STORAGE_KEYS.CART_STATE, updatedItems);
-    set({ items: updatedItems });
   },
 
-  removeFromCart: (productId) => {
-    const updatedItems = get().items.filter((item) => item.product.id !== productId);
-    storage.set(APP_CONSTANTS.STORAGE_KEYS.CART_STATE, updatedItems);
-    set({ items: updatedItems });
+  add: async (productVariantId, quantity) => {
+    const generation = cartGeneration;
+    const { cart } = await shoppingApi.addCartItem(productVariantId, quantity);
+    if (generation !== cartGeneration) return;
+    set({ items: cart.items, status: 'ready' });
   },
 
-  updateQuantity: (productId, quantity) => {
-    if (quantity <= 0) {
-      get().removeFromCart(productId);
-      return;
+  setQuantity: async (itemId, quantity) => {
+    if (quantity <= 0) return get().remove(itemId);
+    const generation = cartGeneration;
+    const { cart } = await shoppingApi.updateCartItem(itemId, quantity);
+    if (generation !== cartGeneration) return;
+    set({ items: cart.items, status: 'ready' });
+  },
+
+  remove: async (itemId) => {
+    const generation = cartGeneration;
+    await shoppingApi.removeCartItem(itemId);
+    if (generation !== cartGeneration) return;
+    set((state) => ({ items: state.items.filter((item) => item.id !== itemId) }));
+  },
+
+  clear: async () => {
+    const generation = cartGeneration;
+    for (const item of get().items) {
+      if (generation !== cartGeneration) return;
+      await get().remove(item.id);
     }
-    const updatedItems = get().items.map((item) =>
-      item.product.id === productId ? { ...item, quantity } : item
-    );
-    storage.set(APP_CONSTANTS.STORAGE_KEYS.CART_STATE, updatedItems);
-    set({ items: updatedItems });
   },
 
-  clearCart: () => {
-    storage.remove(APP_CONSTANTS.STORAGE_KEYS.CART_STATE);
-    set({ items: [] });
-  },
-
-  getTotalItems: () => {
-    return get().items.reduce((total, item) => total + item.quantity, 0);
-  },
-
-  getTotalPrice: () => {
-    // Draft cart (GĐ3 sẽ thay bằng pricing từ backend): chỉ dùng cho hiển thị tạm.
-    return get().items.reduce((total, item) => total + Number(item.product.price) * item.quantity, 0);
+  reset: () => {
+    cartGeneration += 1;
+    set({ items: [], status: 'idle' });
   },
 }));
+
+storage.remove(APP_CONSTANTS.STORAGE_KEYS.LEGACY_CART_STATE);
+
+useAuthStore.subscribe((state, previous) => {
+  if (state.user?.id === previous.user?.id) return;
+  useCartStore.getState().reset();
+  if (state.user) void useCartStore.getState().load();
+});
+
+export const selectCartCount = (state: CartState) =>
+  state.items.reduce((total, item) => total + item.quantity, 0);

@@ -17,12 +17,8 @@ export interface CategoryDto {
 
 export interface ProductVariantDto {
   id: string;
-  sku: string;
   name: string;
   price: Money;
-  currency: string;
-  status: VariantStatus;
-  fulfillmentType: string;
   availableQuantity: number;
 }
 
@@ -32,13 +28,10 @@ export interface ProductListItemDto {
   slug: string;
   description: string | null;
   imageUrls: string[] | null;
-  status: ProductStatus;
   minPrice: Money | null;
   totalAvailable: number;
   categories: CategoryDto[];
   variants: ProductVariantDto[];
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ProductDetailDto {

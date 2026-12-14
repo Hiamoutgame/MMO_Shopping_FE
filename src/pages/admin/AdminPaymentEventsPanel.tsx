@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminFinanceApi } from '../../common/apis/adminApi';
 import { getAdminErrorMessage } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
+import { labelOf, PAYMENT_EVENT_STATUS_LABELS } from '../../common/libs/labels';
 import type {
   AdminPaymentEventDto,
   PaymentEventStatus,
@@ -67,6 +68,7 @@ export function AdminPaymentEventsPanel() {
   const [resolveError, setResolveError] = useState('');
   const [resolving, setResolving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [sinceHours, setSinceHours] = useState('24');
   const [syncResult, setSyncResult] = useState<SepaySyncResult | null>(null);
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export function AdminPaymentEventsPanel() {
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load bank transactions.'));
+        if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách giao dịch ngân hàng.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -104,7 +106,7 @@ export function AdminPaymentEventsPanel() {
       const res = await adminFinanceApi.paymentEvent(event.id);
       setSelected(res.event);
     } catch (err) {
-      setResolveError(getAdminErrorMessage(err, 'Cannot load event detail.'));
+      setResolveError(getAdminErrorMessage(err, 'Không thể tải chi tiết giao dịch.'));
     }
   };
 
@@ -135,7 +137,7 @@ export function AdminPaymentEventsPanel() {
       beginRequest();
       reload();
     } catch (err) {
-      setResolveError(getAdminErrorMessage(err, 'Cannot resolve event.'));
+      setResolveError(getAdminErrorMessage(err, 'Không thể xử lý giao dịch.'));
     } finally {
       setResolving(false);
     }
@@ -144,12 +146,13 @@ export function AdminPaymentEventsPanel() {
   const sync = async () => {
     setSyncing(true);
     setSyncResult(null);
+    const hours = Number(sinceHours) || 24;
     try {
-      setSyncResult(await adminFinanceApi.syncSepay(24));
+      setSyncResult(await adminFinanceApi.syncSepay(hours));
       beginRequest();
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot sync from SePay.'));
+      setError(getAdminErrorMessage(err, 'Không thể đồng bộ từ SePay.'));
     } finally {
       setSyncing(false);
     }
@@ -161,7 +164,7 @@ export function AdminPaymentEventsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-5">
         <AdminSelectField
           label="Trạng thái"
           value={status}
@@ -172,7 +175,7 @@ export function AdminPaymentEventsPanel() {
           }}
           options={[
             { label: 'Tất cả', value: '' },
-            ...EVENT_STATUSES.map((value) => ({ label: value, value })),
+            ...EVENT_STATUSES.map((value) => ({ label: labelOf(PAYMENT_EVENT_STATUS_LABELS, value), value })),
           ]}
         />
         <AdminField
@@ -200,9 +203,22 @@ export function AdminPaymentEventsPanel() {
             Lọc
           </Button>
         </div>
+        <AdminSelectField
+          label="Khoảng đồng bộ"
+          value={sinceHours}
+          onChange={(e) => setSinceHours(e.target.value)}
+          options={[
+            { label: '1 giờ gần nhất', value: '1' },
+            { label: '6 giờ gần nhất', value: '6' },
+            { label: '12 giờ gần nhất', value: '12' },
+            { label: '24 giờ gần nhất', value: '24' },
+            { label: '48 giờ gần nhất', value: '48' },
+            { label: '72 giờ gần nhất', value: '72' },
+          ]}
+        />
         <div className="flex items-end">
           <Button size="sm" className="h-9 w-full" disabled={syncing} onClick={() => void sync()}>
-            {syncing ? 'Đang đồng bộ…' : 'Đồng bộ SePay 24h'}
+            {syncing ? 'Đang đồng bộ…' : `Đồng bộ SePay ${sinceHours}h`}
           </Button>
         </div>
       </section>
@@ -255,7 +271,7 @@ export function AdminPaymentEventsPanel() {
                     {formatCurrency(event.amount)}
                   </td>
                   <td className="px-4 py-3">
-                    <StatusBadge tone={eventTone(event.status)} label={event.status} />
+                    <StatusBadge tone={eventTone(event.status)} label={labelOf(PAYMENT_EVENT_STATUS_LABELS, event.status)} />
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">{reasonText(event.reason)}</td>
                   <td className="px-4 py-3 text-center text-[#94A3B8]">{event.deliveryCount}</td>
@@ -290,7 +306,7 @@ export function AdminPaymentEventsPanel() {
           <div className="flex flex-col gap-4">
             <AdminDetailGrid
               items={[
-                { label: 'Trạng thái', value: selected.status },
+                { label: 'Trạng thái', value: labelOf(PAYMENT_EVENT_STATUS_LABELS, selected.status) },
                 { label: 'Lý do', value: reasonText(selected.reason) },
                 { label: 'Số tiền', value: formatCurrency(selected.amount) },
                 { label: 'Mã nạp', value: selected.paymentCode },
@@ -298,13 +314,13 @@ export function AdminPaymentEventsPanel() {
                 { label: 'Mã SePay', value: selected.providerEventId },
                 { label: 'Mã tham chiếu NH', value: selected.referenceCode },
                 { label: 'TK nhận', value: selected.accountNumber },
-                { label: 'Payment ID', value: selected.paymentTransactionId },
-                { label: 'Ledger ID', value: selected.walletTransactionId },
+                { label: 'Mã giao dịch thanh toán', value: selected.paymentTransactionId },
+                { label: 'Mã biến động ví', value: selected.walletTransactionId },
                 { label: 'Số lần nhận', value: selected.deliveryCount },
-                { label: 'Ghi chú admin', value: selected.note },
+                { label: 'Ghi chú Admin', value: selected.note },
                 { label: 'Xử lý lúc', value: selected.processedAt ? formatDateTime(selected.processedAt) : null },
                 {
-                  label: 'Payload gốc',
+                  label: 'Dữ liệu gốc',
                   value: selected.rawPayload ? JSON.stringify(selected.rawPayload, null, 2) : null,
                 },
               ]}
@@ -315,7 +331,7 @@ export function AdminPaymentEventsPanel() {
                   Xác minh người chuyển trước khi cộng tiền. Thao tác được ghi audit log và chỉ thực hiện được một lần.
                 </p>
                 <AdminField
-                  label="Account ID nhận tiền"
+                  label="ID tài khoản nhận tiền"
                   value={resolveAccountId}
                   onChange={(e) => setResolveAccountId(e.target.value)}
                 />

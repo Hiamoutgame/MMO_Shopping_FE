@@ -25,7 +25,13 @@ import {
   parseLines,
 } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
-import { booleanTone, labelFromStatus, orderStatusTone } from '../../common/libs/adminStatus';
+import { booleanTone, orderStatusTone } from '../../common/libs/adminStatus';
+import {
+  CATALOG_ACTIVE_STATUS_LABELS,
+  FULFILLMENT_TYPE_LABELS,
+  labelOf,
+  PRODUCT_STATUS_LABELS,
+} from '../../common/libs/labels';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { Pagination } from '../../components/Pagination/Pagination';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
@@ -63,7 +69,7 @@ interface ProductFormState {
   slug: string;
   description: string;
   imageUrls: string;
-  categoryIds: string;
+  categoryIds: string[];
   primaryCategoryId: string;
   status: ProductStatus;
 }
@@ -91,7 +97,7 @@ const emptyProductForm: ProductFormState = {
   slug: '',
   description: '',
   imageUrls: '',
-  categoryIds: '',
+  categoryIds: [],
   primaryCategoryId: '',
   status: 'DRAFT',
 };
@@ -120,7 +126,7 @@ function productToForm(product: AdminProductDto): ProductFormState {
     slug: product.slug,
     description: product.description || '',
     imageUrls: product.imageUrls?.join('\n') || '',
-    categoryIds: product.categories.map((category) => category.id).join('\n'),
+    categoryIds: product.categories.map((category) => category.id),
     primaryCategoryId: product.primaryCategory?.id || '',
     status: product.status,
   };
@@ -149,14 +155,15 @@ function variantToForm(variant: AdminVariantDto): VariantFormState {
 }
 
 function toProductPayload(form: ProductFormState): CreateProductRequest | UpdateProductRequest {
-  const categoryIds = parseLines(form.categoryIds);
+  const categoryIds = Array.from(new Set(form.categoryIds.filter(Boolean)));
+  const primaryId = form.primaryCategoryId.trim();
   return {
     name: optionalString(form.name),
     slug: optionalString(form.slug),
     description: optionalString(form.description),
     imageUrls: parseLines(form.imageUrls),
     categoryIds,
-    primaryCategoryId: form.primaryCategoryId.trim() ? form.primaryCategoryId.trim() : null,
+    primaryCategoryId: primaryId && categoryIds.includes(primaryId) ? primaryId : null,
     status: form.status,
   };
 }
@@ -249,7 +256,7 @@ export default function AdminCatalogPage() {
           }
         })
         .catch((err: unknown) => {
-          if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load products.'));
+          if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách sản phẩm.'));
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -269,7 +276,7 @@ export default function AdminCatalogPage() {
           }
         })
         .catch((err: unknown) => {
-          if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load categories.'));
+          if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách danh mục.'));
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -312,7 +319,7 @@ export default function AdminCatalogPage() {
       setSelectedProduct(res.product);
       setProductForm(productToForm(res.product));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot load product detail.'));
+      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết sản phẩm.'));
     }
   };
 
@@ -325,7 +332,7 @@ export default function AdminCatalogPage() {
       setSelectedCategory(res.category);
       setCategoryForm(categoryToForm(res.category));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot load category detail.'));
+      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết danh mục.'));
     }
   };
 
@@ -340,7 +347,7 @@ export default function AdminCatalogPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save product.'));
+      setError(getAdminErrorMessage(err, 'Không thể lưu sản phẩm.'));
     } finally {
       setSaving(false);
     }
@@ -357,7 +364,7 @@ export default function AdminCatalogPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save category.'));
+      setError(getAdminErrorMessage(err, 'Không thể lưu danh mục.'));
     } finally {
       setSaving(false);
     }
@@ -393,7 +400,7 @@ export default function AdminCatalogPage() {
       );
       setModalMode('product-detail');
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save variant.'));
+      setError(getAdminErrorMessage(err, 'Không thể lưu phân loại.'));
     } finally {
       setSaving(false);
     }
@@ -420,19 +427,47 @@ export default function AdminCatalogPage() {
       setDeletingCategory(null);
       setDeletingVariant(null);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot delete catalog item.'));
+      setError(getAdminErrorMessage(err, 'Không thể xóa mục danh mục.'));
     } finally {
       setDeleteLoading(false);
     }
   };
 
   const categorySelectOptions = [
-    { label: 'None', value: '' },
+    { label: 'Không có', value: '' },
     ...categoryOptions.map((category) => ({
       label: `${category.name} (${category.id})`,
       value: category.id,
     })),
   ];
+
+  const primaryCategorySelectOptions = [
+    { label: 'Không có', value: '' },
+    ...categoryOptions
+      .filter((category) => productForm.categoryIds.includes(category.id))
+      .map((category) => ({
+        label: category.name,
+        value: category.id,
+      })),
+  ];
+
+  const toggleProductCategory = (categoryId: string) => {
+    setProductForm((current) => {
+      const exists = current.categoryIds.includes(categoryId);
+      const nextIds = exists
+        ? current.categoryIds.filter((id) => id !== categoryId)
+        : [...current.categoryIds, categoryId];
+      const nextPrimary =
+        current.primaryCategoryId && nextIds.includes(current.primaryCategoryId)
+          ? current.primaryCategoryId
+          : '';
+      return {
+        ...current,
+        categoryIds: nextIds,
+        primaryCategoryId: nextPrimary,
+      };
+    });
+  };
 
   const isProductModal =
     modalMode === 'product-create' || modalMode === 'product-edit' || modalMode === 'product-detail';
@@ -444,9 +479,9 @@ export default function AdminCatalogPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Catalog</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Sản phẩm &amp; Danh mục</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Products, categories and variants backed by admin catalog APIs.
+            Quản lý sản phẩm, danh mục và phân loại sản phẩm.
           </p>
         </div>
         <Button
@@ -463,7 +498,7 @@ export default function AdminCatalogPage() {
             }
           }}
         >
-          {tab === 'products' ? 'Create product' : 'Create category'}
+          {tab === 'products' ? 'Tạo sản phẩm' : 'Tạo danh mục'}
         </Button>
       </header>
 
@@ -479,44 +514,47 @@ export default function AdminCatalogPage() {
                 : 'rounded-[10px] border border-white/10 px-3 py-2 text-[12px] font-medium text-[#94A3B8]'
             }
           >
-            {key}
+            {key === 'products' ? 'Sản phẩm' : 'Danh mục'}
           </button>
         ))}
       </div>
 
       <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-4">
         <AdminField
-          label="Search"
+          label="Tìm kiếm"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-          placeholder={tab === 'products' ? 'name, slug, sku' : 'name or slug'}
+          placeholder={tab === 'products' ? 'tên, đường dẫn, SKU' : 'tên hoặc đường dẫn'}
         />
         <AdminSelectField
-          label="Status"
+          label="Trạng thái"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           options={[
-            { label: 'All statuses', value: '' },
+            { label: 'Tất cả trạng thái', value: '' },
             ...(tab === 'products' ? PRODUCT_STATUSES : CATEGORY_STATUSES).map((status) => ({
-              label: status,
+              label: labelOf(
+                tab === 'products' ? PRODUCT_STATUS_LABELS : CATALOG_ACTIVE_STATUS_LABELS,
+                status,
+              ),
               value: status,
             })),
           ]}
         />
         {tab === 'products' ? (
           <AdminSelectField
-            label="Category"
+            label="Danh mục"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            options={[{ label: 'All categories', value: '' }, ...categorySelectOptions.slice(1)]}
+            options={[{ label: 'Tất cả danh mục', value: '' }, ...categorySelectOptions.slice(1)]}
           />
         ) : (
           <div />
         )}
         <div className="flex items-end">
           <Button variant="secondary" size="sm" onClick={applyFilters} className="h-9 w-full">
-            Apply
+            Áp dụng
           </Button>
         </div>
       </section>
@@ -527,19 +565,19 @@ export default function AdminCatalogPage() {
         <AdminLoading />
       ) : tab === 'products' ? (
         products.length === 0 ? (
-          <AdminEmpty title="No products" />
+          <AdminEmpty title="Chưa có sản phẩm" />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-white/10">
             <table className="w-full min-w-[900px] text-left text-[13px]">
               <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Name</th>
-                  <th className="px-4 py-3 font-semibold">Slug</th>
-                  <th className="px-4 py-3 font-semibold">Category</th>
-                  <th className="px-4 py-3 font-semibold">Variants</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Updated</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  <th className="px-4 py-3 font-semibold">Tên</th>
+                  <th className="px-4 py-3 font-semibold">Đường dẫn (slug)</th>
+                  <th className="px-4 py-3 font-semibold">Danh mục</th>
+                  <th className="px-4 py-3 font-semibold">Phân loại</th>
+                  <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                  <th className="px-4 py-3 font-semibold">Cập nhật lúc</th>
+                  <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -550,7 +588,7 @@ export default function AdminCatalogPage() {
                       <div className="text-[11px] text-[#566079]">
                         {product.variants.length
                           ? formatCurrency(product.variants[0].price)
-                          : 'No price'}
+                          : 'Chưa có giá'}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-[#94A3B8]">{product.slug}</td>
@@ -559,19 +597,19 @@ export default function AdminCatalogPage() {
                     </td>
                     <td className="px-4 py-3 text-[#DCE4F8]">{product.variants.length}</td>
                     <td className="px-4 py-3">
-                      <StatusBadge tone={orderStatusTone(product.status)} label={labelFromStatus(product.status)} />
+                      <StatusBadge tone={orderStatusTone(product.status)} label={labelOf(PRODUCT_STATUS_LABELS, product.status)} />
                     </td>
                     <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(product.updatedAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-3">
                         <button type="button" onClick={() => void openProduct(product, 'product-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                          View
+                          Xem
                         </button>
                         <button type="button" onClick={() => void openProduct(product, 'product-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                          Edit
+                          Sửa
                         </button>
                         <button type="button" onClick={() => setDeletingProduct(product)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
-                          Delete
+                          Xóa
                         </button>
                       </div>
                     </td>
@@ -582,18 +620,18 @@ export default function AdminCatalogPage() {
           </div>
         )
       ) : categories.length === 0 ? (
-        <AdminEmpty title="No categories" />
+        <AdminEmpty title="Chưa có danh mục" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">Slug</th>
-                <th className="px-4 py-3 font-semibold">Parent</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Updated</th>
-                <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                <th className="px-4 py-3 font-semibold">Tên</th>
+                <th className="px-4 py-3 font-semibold">Đường dẫn (slug)</th>
+                <th className="px-4 py-3 font-semibold">Danh mục cha</th>
+                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 font-semibold">Cập nhật lúc</th>
+                <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -605,19 +643,19 @@ export default function AdminCatalogPage() {
                     {category.parentId || '-'}
                   </td>
                   <td className="px-4 py-3">
-                    <StatusBadge tone={booleanTone(category.status === 'ACTIVE')} label={labelFromStatus(category.status)} />
+                    <StatusBadge tone={booleanTone(category.status === 'ACTIVE')} label={labelOf(CATALOG_ACTIVE_STATUS_LABELS, category.status)} />
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(category.updatedAt)}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-3">
                       <button type="button" onClick={() => void openCategory(category, 'category-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                        View
+                        Xem
                       </button>
                       <button type="button" onClick={() => void openCategory(category, 'category-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                        Edit
+                        Sửa
                       </button>
                       <button type="button" onClick={() => setDeletingCategory(category)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
-                        Delete
+                        Xóa
                       </button>
                     </div>
                   </td>
@@ -632,16 +670,16 @@ export default function AdminCatalogPage() {
 
       <AdminModal
         open={isProductModal}
-        title={modalMode === 'product-create' ? 'Create product' : modalMode === 'product-edit' ? 'Edit product' : 'Product detail'}
+        title={modalMode === 'product-create' ? 'Tạo sản phẩm' : modalMode === 'product-edit' ? 'Sửa sản phẩm' : 'Chi tiết sản phẩm'}
         onClose={() => setModalMode(null)}
         footer={
           modalMode === 'product-detail' ? undefined : (
             <>
               <Button variant="secondary" size="sm" onClick={() => setModalMode(null)} disabled={saving}>
-                Cancel
+                Hủy
               </Button>
               <Button size="sm" onClick={() => void saveProduct()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Đang lưu...' : 'Lưu'}
               </Button>
             </>
           )
@@ -652,18 +690,18 @@ export default function AdminCatalogPage() {
             <AdminDetailGrid
               items={[
                 { label: 'ID', value: selectedProduct.id },
-                { label: 'Name', value: selectedProduct.name },
-                { label: 'Slug', value: selectedProduct.slug },
-                { label: 'Status', value: selectedProduct.status },
-                { label: 'Primary category', value: selectedProduct.primaryCategory?.name },
-                { label: 'Updated', value: formatDateTime(selectedProduct.updatedAt) },
+                { label: 'Tên', value: selectedProduct.name },
+                { label: 'Đường dẫn (slug)', value: selectedProduct.slug },
+                { label: 'Trạng thái', value: labelOf(PRODUCT_STATUS_LABELS, selectedProduct.status) },
+                { label: 'Danh mục chính', value: selectedProduct.primaryCategory?.name },
+                { label: 'Cập nhật lúc', value: formatDateTime(selectedProduct.updatedAt) },
               ]}
             />
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[14px] font-bold text-white">Variants</h3>
+                <h3 className="text-[14px] font-bold text-white">Phân loại</h3>
                 <Button size="sm" onClick={() => openVariantCreate(selectedProduct)}>
-                  Create variant
+                  Tạo phân loại
                 </Button>
               </div>
               <div className="overflow-x-auto rounded-xl border border-white/10">
@@ -671,11 +709,11 @@ export default function AdminCatalogPage() {
                   <thead className="bg-[#07080D] text-[10px] uppercase text-[#566079]">
                     <tr>
                       <th className="px-3 py-2">SKU</th>
-                      <th className="px-3 py-2">Name</th>
-                      <th className="px-3 py-2">Price</th>
-                      <th className="px-3 py-2">Fulfillment</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2 text-right">Actions</th>
+                      <th className="px-3 py-2">Tên</th>
+                      <th className="px-3 py-2">Giá</th>
+                      <th className="px-3 py-2">Cách giao hàng</th>
+                      <th className="px-3 py-2">Trạng thái</th>
+                      <th className="px-3 py-2 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
@@ -684,17 +722,17 @@ export default function AdminCatalogPage() {
                         <td className="px-3 py-2 font-mono text-[#94A3B8]">{variant.sku}</td>
                         <td className="px-3 py-2 text-[#DCE4F8]">{variant.name}</td>
                         <td className="px-3 py-2 font-mono text-[#DCE4F8]">{formatCurrency(variant.price)}</td>
-                        <td className="px-3 py-2 text-[#94A3B8]">{variant.fulfillmentType}</td>
+                        <td className="px-3 py-2 text-[#94A3B8]">{labelOf(FULFILLMENT_TYPE_LABELS, variant.fulfillmentType)}</td>
                         <td className="px-3 py-2">
-                          <StatusBadge tone={booleanTone(variant.status === 'ACTIVE')} label={labelFromStatus(variant.status)} />
+                          <StatusBadge tone={booleanTone(variant.status === 'ACTIVE')} label={labelOf(CATALOG_ACTIVE_STATUS_LABELS, variant.status)} />
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex justify-end gap-3">
                             <button type="button" onClick={() => openVariantEdit(selectedProduct, variant)} className="font-bold text-[#35FFB1] hover:underline">
-                              Edit
+                              Sửa
                             </button>
                             <button type="button" onClick={() => setDeletingVariant(variant)} className="font-bold text-[#FF5C5C] hover:underline">
-                              Delete
+                              Xóa
                             </button>
                           </div>
                         </td>
@@ -707,29 +745,58 @@ export default function AdminCatalogPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Name" value={productForm.name} onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminField label="Slug" value={productForm.slug} onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))} />
-            <AdminSelectField label="Status" value={productForm.status} onChange={(e) => setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))} options={PRODUCT_STATUSES.map((status) => ({ label: status, value: status }))} />
-            <AdminSelectField label="Primary category" value={productForm.primaryCategoryId} onChange={(e) => setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))} options={categorySelectOptions} />
-            <AdminTextAreaField className="md:col-span-2" label="Description" value={productForm.description} onChange={(e) => setProductForm((current) => ({ ...current, description: e.target.value }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Image URLs, one per line" value={productForm.imageUrls} onChange={(e) => setProductForm((current) => ({ ...current, imageUrls: e.target.value }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Category IDs, one per line" value={productForm.categoryIds} onChange={(e) => setProductForm((current) => ({ ...current, categoryIds: e.target.value }))} />
+            <AdminField label="Tên" value={productForm.name} onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))} />
+            <AdminField label="Đường dẫn (slug)" value={productForm.slug} onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))} />
+            <AdminSelectField label="Trạng thái" value={productForm.status} onChange={(e) => setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))} options={PRODUCT_STATUSES.map((status) => ({ label: labelOf(PRODUCT_STATUS_LABELS, status), value: status }))} />
+            <AdminSelectField label="Danh mục chính" value={productForm.primaryCategoryId} onChange={(e) => setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))} options={primaryCategorySelectOptions} />
+            <AdminTextAreaField className="md:col-span-2" label="Mô tả" value={productForm.description} onChange={(e) => setProductForm((current) => ({ ...current, description: e.target.value }))} />
+            <AdminTextAreaField className="md:col-span-2" label="Link ảnh, mỗi dòng một link" value={productForm.imageUrls} onChange={(e) => setProductForm((current) => ({ ...current, imageUrls: e.target.value }))} />
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                Danh mục áp dụng
+              </span>
+              {categoryOptions.length === 0 ? (
+                <p className="rounded-xl border border-white/10 bg-[#070B14] px-3 py-2.5 text-xs text-[#94A3B8]">
+                  Chưa có danh mục nào. Hãy tạo danh mục trước khi gắn cho sản phẩm.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/10 bg-[#070B14] p-3 sm:grid-cols-2">
+                  {categoryOptions.map((category) => {
+                    const checked = productForm.categoryIds.includes(category.id);
+                    return (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/5 px-2.5 py-2 text-xs text-[#E2E8F0] transition-colors hover:bg-white/5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProductCategory(category.id)}
+                          className="h-4 w-4 accent-sky-400"
+                        />
+                        <span className="truncate font-medium">{category.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </AdminModal>
 
       <AdminModal
         open={isCategoryModal}
-        title={modalMode === 'category-create' ? 'Create category' : modalMode === 'category-edit' ? 'Edit category' : 'Category detail'}
+        title={modalMode === 'category-create' ? 'Tạo danh mục' : modalMode === 'category-edit' ? 'Sửa danh mục' : 'Chi tiết danh mục'}
         onClose={() => setModalMode(null)}
         footer={
           modalMode === 'category-detail' ? undefined : (
             <>
               <Button variant="secondary" size="sm" onClick={() => setModalMode(null)} disabled={saving}>
-                Cancel
+                Hủy
               </Button>
               <Button size="sm" onClick={() => void saveCategory()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Đang lưu...' : 'Lưu'}
               </Button>
             </>
           )
@@ -739,36 +806,36 @@ export default function AdminCatalogPage() {
           <AdminDetailGrid
             items={[
               { label: 'ID', value: selectedCategory.id },
-              { label: 'Name', value: selectedCategory.name },
-              { label: 'Slug', value: selectedCategory.slug },
-              { label: 'Parent ID', value: selectedCategory.parentId },
-              { label: 'Status', value: selectedCategory.status },
-              { label: 'Description', value: selectedCategory.description },
-              { label: 'Updated', value: formatDateTime(selectedCategory.updatedAt) },
+              { label: 'Tên', value: selectedCategory.name },
+              { label: 'Đường dẫn (slug)', value: selectedCategory.slug },
+              { label: 'ID danh mục cha', value: selectedCategory.parentId },
+              { label: 'Trạng thái', value: labelOf(CATALOG_ACTIVE_STATUS_LABELS, selectedCategory.status) },
+              { label: 'Mô tả', value: selectedCategory.description },
+              { label: 'Cập nhật lúc', value: formatDateTime(selectedCategory.updatedAt) },
             ]}
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Name" value={categoryForm.name} onChange={(e) => setCategoryForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminField label="Slug" value={categoryForm.slug} onChange={(e) => setCategoryForm((current) => ({ ...current, slug: e.target.value }))} />
-            <AdminSelectField label="Parent" value={categoryForm.parentId} onChange={(e) => setCategoryForm((current) => ({ ...current, parentId: e.target.value }))} options={categorySelectOptions} />
-            <AdminSelectField label="Status" value={categoryForm.status} onChange={(e) => setCategoryForm((current) => ({ ...current, status: e.target.value as CategoryStatus }))} options={CATEGORY_STATUSES.map((status) => ({ label: status, value: status }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Description" value={categoryForm.description} onChange={(e) => setCategoryForm((current) => ({ ...current, description: e.target.value }))} />
+            <AdminField label="Tên" value={categoryForm.name} onChange={(e) => setCategoryForm((current) => ({ ...current, name: e.target.value }))} />
+            <AdminField label="Đường dẫn (slug)" value={categoryForm.slug} onChange={(e) => setCategoryForm((current) => ({ ...current, slug: e.target.value }))} />
+            <AdminSelectField label="Danh mục cha" value={categoryForm.parentId} onChange={(e) => setCategoryForm((current) => ({ ...current, parentId: e.target.value }))} options={categorySelectOptions} />
+            <AdminSelectField label="Trạng thái" value={categoryForm.status} onChange={(e) => setCategoryForm((current) => ({ ...current, status: e.target.value as CategoryStatus }))} options={CATEGORY_STATUSES.map((status) => ({ label: labelOf(CATALOG_ACTIVE_STATUS_LABELS, status), value: status }))} />
+            <AdminTextAreaField className="md:col-span-2" label="Mô tả" value={categoryForm.description} onChange={(e) => setCategoryForm((current) => ({ ...current, description: e.target.value }))} />
           </div>
         )}
       </AdminModal>
 
       <AdminModal
         open={isVariantModal}
-        title={modalMode === 'variant-create' ? 'Create variant' : 'Edit variant'}
+        title={modalMode === 'variant-create' ? 'Tạo phân loại' : 'Sửa phân loại'}
         onClose={() => setModalMode('product-detail')}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setModalMode('product-detail')} disabled={saving}>
-              Cancel
+              Hủy
             </Button>
             <Button size="sm" onClick={() => void saveVariant()} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </>
         }
@@ -777,20 +844,20 @@ export default function AdminCatalogPage() {
           {modalMode === 'variant-create' && (
             <AdminField label="SKU" value={variantForm.sku} onChange={(e) => setVariantForm((current) => ({ ...current, sku: e.target.value }))} />
           )}
-          <AdminField label="Name" value={variantForm.name} onChange={(e) => setVariantForm((current) => ({ ...current, name: e.target.value }))} />
-          <AdminField label="Price" value={variantForm.price} onChange={(e) => setVariantForm((current) => ({ ...current, price: e.target.value }))} />
-          <AdminField label="Currency" value={variantForm.currency} onChange={(e) => setVariantForm((current) => ({ ...current, currency: e.target.value }))} disabled={modalMode === 'variant-edit'} />
-          <AdminSelectField label="Status" value={variantForm.status} onChange={(e) => setVariantForm((current) => ({ ...current, status: e.target.value as VariantStatus }))} options={VARIANT_STATUSES.map((status) => ({ label: status, value: status }))} />
-          <AdminSelectField label="Fulfillment" value={variantForm.fulfillmentType} onChange={(e) => setVariantForm((current) => ({ ...current, fulfillmentType: e.target.value as FulfillmentType }))} options={FULFILLMENT_TYPES.map((type) => ({ label: type, value: type }))} />
-          <AdminField label="Warranty days" value={variantForm.warrantyDays} onChange={(e) => setVariantForm((current) => ({ ...current, warrantyDays: e.target.value }))} />
+          <AdminField label="Tên" value={variantForm.name} onChange={(e) => setVariantForm((current) => ({ ...current, name: e.target.value }))} />
+          <AdminField label="Giá" value={variantForm.price} onChange={(e) => setVariantForm((current) => ({ ...current, price: e.target.value }))} />
+          <AdminField label="Tiền tệ" value={variantForm.currency} onChange={(e) => setVariantForm((current) => ({ ...current, currency: e.target.value }))} disabled={modalMode === 'variant-edit'} />
+          <AdminSelectField label="Trạng thái" value={variantForm.status} onChange={(e) => setVariantForm((current) => ({ ...current, status: e.target.value as VariantStatus }))} options={VARIANT_STATUSES.map((status) => ({ label: labelOf(CATALOG_ACTIVE_STATUS_LABELS, status), value: status }))} />
+          <AdminSelectField label="Cách giao hàng" value={variantForm.fulfillmentType} onChange={(e) => setVariantForm((current) => ({ ...current, fulfillmentType: e.target.value as FulfillmentType }))} options={FULFILLMENT_TYPES.map((type) => ({ label: labelOf(FULFILLMENT_TYPE_LABELS, type), value: type }))} />
+          <AdminField label="Số ngày bảo hành" value={variantForm.warrantyDays} onChange={(e) => setVariantForm((current) => ({ ...current, warrantyDays: e.target.value }))} />
         </div>
       </AdminModal>
 
       <ConfirmDialog
         open={deletingProduct !== null || deletingCategory !== null || deletingVariant !== null}
-        title="Delete catalog item"
-        description={`Delete ${deletingProduct?.name || deletingCategory?.name || deletingVariant?.name || 'this item'}?`}
-        confirmLabel="Delete"
+        title="Xóa mục danh mục"
+        description={`Xác nhận xóa ${deletingProduct?.name || deletingCategory?.name || deletingVariant?.name || 'mục này'}?`}
+        confirmLabel="Xóa"
         loading={deleteLoading}
         onConfirm={confirmDelete}
         onCancel={() => {

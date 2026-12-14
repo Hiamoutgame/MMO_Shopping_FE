@@ -1,16 +1,23 @@
 import { Link } from 'react-router-dom';
 import { Broadcast, Minus, Plus, X } from '@phosphor-icons/react';
 import { formatCurrency } from '../../common/libs/formatter';
-import type { Product } from '../../common/models/product';
+import type { CartItemDto } from '../../common/models/shopping';
 
 export interface CartLineItemProps {
-  product: Product;
-  quantity: number;
+  item: CartItemDto;
+  disabled?: boolean;
   onQuantityChange: (quantity: number) => void;
   onRemove: () => void;
 }
 
-export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: CartLineItemProps) {
+export function CartLineItem({ item, disabled, onQuantityChange, onRemove }: CartLineItemProps) {
+  const { quantity, variant } = item;
+  const product = {
+    id: variant?.product?.id ?? '',
+    name: variant?.product?.name ?? 'Sản phẩm không còn bán',
+    imageUrl: variant?.product?.imageUrl,
+    price: variant?.price ?? '0',
+  };
   return (
     <article className="galaxy-glass flex flex-col gap-4 rounded-2xl p-4 transition-[border-color,transform] duration-150 hover:border-sky-300/35 sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -27,7 +34,7 @@ export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: 
         )}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="font-mono text-[11px] font-bold uppercase text-sky-300">
-            {product.category || 'TikTok'}
+            {variant?.name}
           </span>
           <Link
             to={`/products/${product.id}`}
@@ -38,6 +45,11 @@ export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: 
           <span className="font-mono text-sm tabular-nums text-[#9fb0d4]">
             {formatCurrency(product.price)}
           </span>
+          {!item.isAvailable && (
+            <span className="text-xs font-semibold text-rose-300">
+              {item.availableQuantity > 0 ? `Chỉ còn ${item.availableQuantity}` : 'Hết hàng'}
+            </span>
+          )}
         </div>
       </div>
 
@@ -46,8 +58,9 @@ export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: 
           <button
             type="button"
             onClick={() => onQuantityChange(quantity - 1)}
+            disabled={disabled || quantity <= 1}
             aria-label={`Giảm số lượng ${product.name}`}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#d8e3ff] transition-colors hover:bg-white/10 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#d8e3ff] transition-colors hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Minus size={12} weight="bold" />
           </button>
@@ -57,8 +70,9 @@ export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: 
           <button
             type="button"
             onClick={() => onQuantityChange(quantity + 1)}
+            disabled={disabled || quantity >= item.availableQuantity}
             aria-label={`Tăng số lượng ${product.name}`}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#d8e3ff] transition-colors hover:bg-white/10 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#d8e3ff] transition-colors hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus size={12} weight="bold" />
           </button>
@@ -69,6 +83,7 @@ export function CartLineItem({ product, quantity, onQuantityChange, onRemove }: 
         <button
           type="button"
           onClick={onRemove}
+          disabled={disabled}
           aria-label={`Xóa ${product.name} khỏi giỏ hàng`}
           title="Xóa sản phẩm"
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#7c8eb5] transition-colors hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"

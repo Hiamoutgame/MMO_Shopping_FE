@@ -141,7 +141,7 @@ export default function HomePage() {
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-[#f1f5ff]">Buff tương tác</div>
-                    <div className="text-xs text-[#9fb0d4]">Like, Follow, View theo link</div>
+                    <div className="text-xs text-[#9fb0d4]">Tăng lượt thích, theo dõi, xem theo link</div>
                   </div>
                 </Link>
               </div>
@@ -318,7 +318,7 @@ export default function HomePage() {
                   Buff tương tác đa nền tảng
                 </h3>
                 <p className="text-sm leading-relaxed text-[#b4c2e0]">
-                  Hỗ trợ tăng Like, Follow, View cho TikTok, Facebook và YouTube. Dán đường dẫn bài viết hoặc kênh, chọn gói phù hợp và theo dõi tiến độ trực tiếp.
+                  Hỗ trợ tăng lượt thích, theo dõi, lượt xem cho TikTok, Facebook và YouTube. Dán đường dẫn bài viết hoặc kênh, chọn gói phù hợp và theo dõi tiến độ trực tiếp.
                 </p>
               </div>
               <div>

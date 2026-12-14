@@ -47,7 +47,7 @@ export function ProductCard({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[#566079] font-mono text-sm">
-            NO IMAGE
+            Chưa có ảnh
           </div>
         )}
         <div className="absolute top-2 left-2 flex gap-1.5">

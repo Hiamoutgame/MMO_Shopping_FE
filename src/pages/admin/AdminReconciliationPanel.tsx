@@ -33,7 +33,7 @@ export function AdminReconciliationPanel() {
     try {
       setReport(await adminFinanceApi.reconciliation());
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot run reconciliation.'));
+      setError(getAdminErrorMessage(err, 'Không thể chạy đối soát.'));
     } finally {
       setLoading(false);
     }
@@ -43,8 +43,8 @@ export function AdminReconciliationPanel() {
     <div className="flex flex-col gap-4">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4">
         <p className="max-w-[640px] text-[13px] text-[#94A3B8]">
-          Kiểm tra: số dư từng ví = tổng CREDIT − DEBIT trong ledger, chuỗi số dư trước/sau liền mạch, mỗi lệnh nạp
-          thành công có đúng một dòng ledger cùng số tiền. Chỉ đọc, không tự sửa dữ liệu.
+          Kiểm tra: số dư từng ví = tổng cộng tiền − trừ tiền trong biến động ví, chuỗi số dư trước/sau liền mạch, mỗi lệnh nạp
+          thành công có đúng một dòng biến động ví cùng số tiền. Chỉ đọc, không tự sửa dữ liệu.
         </p>
         <Button size="sm" disabled={loading} onClick={() => void run()}>
           {loading ? 'Đang đối soát…' : 'Chạy đối soát'}

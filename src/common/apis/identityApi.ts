@@ -30,4 +30,8 @@ export const identityApi = {
   logout(payload: LogoutRequest): Promise<unknown> {
     return httpClient.post<unknown>(API_PATHS.AUTH.LOGOUT, payload);
   },
+
+  logoutAll(): Promise<unknown> {
+    return httpClient.post<unknown>(API_PATHS.AUTH.LOGOUT_ALL);
+  },
 };

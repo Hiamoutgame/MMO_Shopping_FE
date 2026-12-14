@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { generatePath, useNavigate } from 'react-router-dom';
 import { Storefront } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { mapProductDto } from '../common/mapping/catalog';
@@ -10,7 +11,13 @@ import {
   getProductStatusLabel,
   getProductVisualInitial,
 } from '../common/libs/productCatalog';
-import { useCartStore } from '../common/stores/useCartStore';
+import { APP_CONSTANTS } from '../common/const/app';
+import { readApiError } from '../common/libs/apiError';
+import { loginPathFor } from '../common/libs/returnTo';
+import { useAuthStore } from '../common/stores/useAuthStore';
+import { useFavoritesStore } from '../common/stores/useFavoritesStore';
+import { useAddToCart } from '../hooks/useAddToCart';
+import { CartNotice } from '../components/CartNotice/CartNotice';
 import { CatalogProductCard } from '../components/ProductCard/CatalogProductCard';
 import { ProductCatalogSidebar } from '../components/ProductCatalogSidebar/ProductCatalogSidebar';
 import { Button } from '../components/Button/Button';
@@ -32,7 +39,43 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const forceNextFetchRef = useRef(false);
 
-  const addToCart = useCartStore((state) => state.addToCart);
+  const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
+  const pendingFavoriteIds = useFavoritesStore((state) => state.pendingIds);
+  const ensureFavoritesLoaded = useFavoritesStore((state) => state.ensureLoaded);
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
+  const { addToCart, pending: adding, notice } = useAddToCart();
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void ensureFavoritesLoaded();
+    }
+  }, [isAuthenticated, ensureFavoritesLoaded]);
+
+  const handleToggleFavorite = async (product: Product) => {
+    if (!isAuthenticated) {
+      navigate(loginPathFor(APP_CONSTANTS.ROUTES.PRODUCTS));
+      return;
+    }
+    setFavoriteError(null);
+    try {
+      await toggleFavorite(product.id);
+    } catch (err) {
+      setFavoriteError(readApiError(err, 'Không thể cập nhật trạng thái yêu thích.'));
+    }
+  };
+
+  const handleAddToCart = (product: Product) => {
+    if (adding) return;
+    const sellable = (product.variants ?? []).filter((variant) => variant.availableQuantity > 0);
+    if (sellable.length === 1) {
+      void addToCart(sellable[0].id, 1, product.name);
+      return;
+    }
+    navigate(generatePath(APP_CONSTANTS.ROUTES.PRODUCT_DETAIL, { id: product.id }));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +114,7 @@ export default function ProductsPage() {
         setError(null);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Không thể tải danh sách kênh.');
+        setError(readApiError(err, 'Không thể tải danh sách kênh.'));
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -175,18 +218,32 @@ export default function ProductsPage() {
               </Button>
             </div>
           ) : visibleProducts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {visibleProducts.map((product) => (
-                <CatalogProductCard
-                  key={product.id}
-                  product={product}
-                  categoryLabel={getCatalogCategoryLabel(product)}
-                  visualInitial={getProductVisualInitial(product)}
-                  accentColor={getProductAccentColor(product)}
-                  statusLabel={getProductStatusLabel(product)}
-                  onAddToCart={addToCart}
-                />
-              ))}
+            <div className="flex flex-col gap-4">
+              <CartNotice notice={notice} />
+              {favoriteError && (
+                <div
+                  className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+                  role="alert"
+                >
+                  {favoriteError}
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleProducts.map((product) => (
+                  <CatalogProductCard
+                    key={product.id}
+                    product={product}
+                    categoryLabel={getCatalogCategoryLabel(product)}
+                    visualInitial={getProductVisualInitial(product)}
+                    accentColor={getProductAccentColor(product)}
+                    statusLabel={getProductStatusLabel(product)}
+                    onAddToCart={handleAddToCart}
+                    isFavorite={isAuthenticated && favoriteIds.includes(product.id)}
+                    favoritePending={pendingFavoriteIds.includes(product.id)}
+                    onToggleFavorite={(item) => void handleToggleFavorite(item)}
+                  />
+                ))}
+              </div>
             </div>
           ) : (
             <div className="galaxy-glass flex min-h-[260px] flex-col items-center justify-center rounded-2xl px-6 text-center">

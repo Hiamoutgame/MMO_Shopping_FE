@@ -1,12 +1,16 @@
 import { httpClient } from './httpClient';
 import { API_PATHS } from '../const/apiPath';
 import type {
+  ActivityLog,
+  ActivityLogQuery,
+  AdjustBalanceRequest,
   AdminAccountDto,
   AdminAccountQuery,
   AdminCategoryDto,
   AdminCategoryQuery,
   AdminInventoryItemDto,
   AdminInventoryQuery,
+  AdminLedger,
   AdminOrderDto,
   AdminOrderQuery,
   AdminPagedQuery,
@@ -20,6 +24,7 @@ import type {
   AdminWalletLedgerQuery,
   AdminPaymentEventDto,
   AdminPaymentEventQuery,
+  CreditOwnWalletRequest,
   ResolvePaymentEventRequest,
   SepaySyncResult,
   WalletReconciliationReport,
@@ -112,6 +117,16 @@ export const adminIdentityApi = {
 
   roles(): Promise<{ roles: AdminRoleDto[] }> {
     return httpClient.get<{ roles: AdminRoleDto[] }>(API_PATHS.ADMIN.ROLES);
+  },
+
+  revokeSessions(id: string): Promise<{ revokedCount: number }> {
+    return httpClient.post<{ revokedCount: number }>(API_PATHS.ADMIN.ACCOUNT_REVOKE_SESSIONS(id));
+  },
+
+  activityLogs(query: ActivityLogQuery = {}): Promise<PaginatedResponse<ActivityLog>> {
+    return httpClient.get<PaginatedResponse<ActivityLog>>(API_PATHS.ADMIN.ACTIVITY_LOGS, {
+      params: toParams(query),
+    });
   },
 };
 
@@ -242,7 +257,11 @@ export const adminCommerceApi = {
     return httpClient.patch<{ order: AdminOrderDto }>(API_PATHS.ADMIN.ORDER_STATUS(id), { status });
   },
 
-  refundOrder(id: string, payload: { amount?: string }): Promise<{ order: AdminOrderDto }> {
+  /** Records a refund the admin already sent by bank transfer. */
+  refundOrder(
+    id: string,
+    payload: { amount?: string; reason: string; bankReference: string },
+  ): Promise<{ order: AdminOrderDto }> {
     return httpClient.post<{ order: AdminOrderDto }>(API_PATHS.ADMIN.ORDER_REFUND(id), payload, {
       idempotencyKey: crypto.randomUUID(),
     });
@@ -330,4 +349,37 @@ export const adminFinanceApi = {
   reconciliation(): Promise<WalletReconciliationReport> {
     return httpClient.get<WalletReconciliationReport>(API_PATHS.ADMIN.WALLET_RECONCILIATION);
   },
+
+  adjustBalance(
+    id: string,
+    payload: AdjustBalanceRequest,
+    idempotencyKey: string,
+  ): Promise<{ walletTransaction: AdminLedger }> {
+    return httpClient.post<{ walletTransaction: AdminLedger }>(
+      API_PATHS.ADMIN.ACCOUNT_BALANCE_ADJUSTMENTS(id),
+      payload,
+      { idempotencyKey },
+    );
+  },
+
+  creditOwnWallet(
+    payload: CreditOwnWalletRequest,
+    idempotencyKey: string,
+  ): Promise<{ walletTransaction: AdminLedger }> {
+    return httpClient.post<{ walletTransaction: AdminLedger }>(
+      API_PATHS.ADMIN.WALLET_CREDIT,
+      payload,
+      { idempotencyKey },
+    );
+  },
 };
+
+export {
+  adminSupportApi,
+  adminIntegrationApi,
+  adminCouponApi,
+  adminSeasonApi,
+  adminPackageApi,
+  adminPurchaseApi,
+  adminAnalyticsApi,
+} from './adminExtendedApi';

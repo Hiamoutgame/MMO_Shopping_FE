@@ -5,6 +5,14 @@ export const ProductsPage = lazy(() => import('../pages/ProductsPage'));
 export const ProductDetailPage = lazy(() => import('../pages/ProductDetailPage'));
 export const BuffPage = lazy(() => import('../pages/BuffPage'));
 export const CartPage = lazy(() => import('../pages/CartPage'));
+export const OrdersPage = lazy(() => import('../pages/OrdersPage'));
+export const OrderQrPaymentPage = lazy(() => import('../pages/OrderQrPaymentPage'));
+export const WarrantyCreatePage = lazy(() => import('../pages/WarrantyCreatePage'));
+export const WarrantyListPage = lazy(() => import('../pages/WarrantyListPage'));
+export const TicketsPage = lazy(() => import('../pages/TicketsPage'));
+export const TicketDetailPage = lazy(() => import('../pages/TicketDetailPage'));
+export const FavoritesPage = lazy(() => import('../pages/FavoritesPage'));
+export const AccountPage = lazy(() => import('../pages/AccountPage'));
 export const WalletPage = lazy(() => import('../pages/wallet/WalletPage'));
 export const PolicyPage = lazy(() => import('../pages/PolicyPage'));
 export const ContactPage = lazy(() => import('../pages/ContactPage'));
@@ -17,8 +25,6 @@ export const CashbackWalletPage = lazy(() => import('../pages/cashback/CashbackW
 export const CashbackOrdersPage = lazy(() => import('../pages/cashback/CashbackOrdersPage'));
 export const CashbackWithdrawalsPage = lazy(() => import('../pages/cashback/CashbackWithdrawalsPage'));
 export const CashbackReferralsPage = lazy(() => import('../pages/cashback/CashbackReferralsPage'));
-export const ChungSucCampaignsPage = lazy(() => import('../pages/chung-suc/ChungSucCampaignsPage'));
-export const JoinChungSucPage = lazy(() => import('../pages/chung-suc/JoinChungSucPage'));
 
 // Admin pages
 export const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
@@ -26,7 +32,16 @@ export const AdminAccountsPage = lazy(() => import('../pages/admin/AdminAccounts
 export const AdminCatalogPage = lazy(() => import('../pages/admin/AdminCatalogPage'));
 export const AdminInventoryPage = lazy(() => import('../pages/admin/AdminInventoryPage'));
 export const AdminOrdersPage = lazy(() => import('../pages/admin/AdminOrdersPage'));
+export const AdminClaimsPage = lazy(() => import('../pages/admin/AdminClaimsPage'));
+export const AdminTicketsPage = lazy(() => import('../pages/admin/AdminTicketsPage'));
+export const AdminActivityLogsPage = lazy(() => import('../pages/admin/AdminActivityLogsPage'));
+export const AdminIntegrationsPage = lazy(() => import('../pages/admin/AdminIntegrationsPage'));
 export const AdminVouchersPage = lazy(() => import('../pages/admin/AdminVouchersPage'));
+export const AdminSeasonsPage = lazy(() => import('../pages/admin/AdminSeasonsPage'));
+export const AdminPackagesPage = lazy(() => import('../pages/admin/AdminPackagesPage'));
+export const AdminPurchasePage = lazy(() => import('../pages/admin/AdminPurchasePage'));
+export const AdminProfitPage = lazy(() => import('../pages/admin/AdminProfitPage'));
+export const AdminTestCampaignsPage = lazy(() => import('../pages/admin/AdminTestCampaignsPage'));
 export const AdminFinancePage = lazy(() => import('../pages/admin/AdminFinancePage'));
 export const AdminAuditLogsPage = lazy(() => import('../pages/admin/AdminAuditLogsPage'));
 export const AdminChungSucPage = lazy(() => import('../pages/admin/AdminChungSucPage'));

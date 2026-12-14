@@ -14,6 +14,7 @@ import {
 } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import { booleanTone } from '../../common/libs/adminStatus';
+import { DISCOUNT_TYPE_LABELS, labelOf } from '../../common/libs/labels';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { Pagination } from '../../components/Pagination/Pagination';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
@@ -26,6 +27,7 @@ import {
   AdminSelectField,
 } from '../../components/AdminForm/AdminForm';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
+import { AdminVoucherScopeModal } from './AdminVoucherScopeModal';
 
 const PAGE_SIZE = 20;
 const DISCOUNT_TYPES: DiscountType[] = ['PERCENTAGE', 'FIXED_AMOUNT'];
@@ -107,6 +109,7 @@ export default function AdminVouchersPage() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<AdminVoucherDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [scopeVoucher, setScopeVoucher] = useState<AdminVoucherDto | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +123,7 @@ export default function AdminVouchersPage() {
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load vouchers.'));
+        if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách mã giảm giá.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -151,7 +154,7 @@ export default function AdminVouchersPage() {
       setSelected(res.voucher);
       setForm(toForm(res.voucher));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot load voucher detail.'));
+      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết mã giảm giá.'));
     }
   };
 
@@ -166,7 +169,7 @@ export default function AdminVouchersPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save voucher.'));
+      setError(getAdminErrorMessage(err, 'Không thể lưu mã giảm giá.'));
     } finally {
       setSaving(false);
     }
@@ -180,7 +183,7 @@ export default function AdminVouchersPage() {
       setDeleting(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot delete voucher.'));
+      setError(getAdminErrorMessage(err, 'Không thể xóa mã giảm giá.'));
     } finally {
       setDeleteLoading(false);
     }
@@ -190,13 +193,13 @@ export default function AdminVouchersPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Vouchers</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Mã giảm giá</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            List, detail, create, update and delete vouchers.
+            Quản lý danh sách, chi tiết, tạo mới, cập nhật và xóa mã giảm giá.
           </p>
         </div>
         <Button size="sm" onClick={openCreate}>
-          Create voucher
+          Tạo mã giảm giá
         </Button>
       </header>
 
@@ -205,20 +208,20 @@ export default function AdminVouchersPage() {
       {loading ? (
         <AdminLoading />
       ) : vouchers.length === 0 ? (
-        <AdminEmpty title="No vouchers" />
+        <AdminEmpty title="Chưa có mã giảm giá" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[920px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Code</th>
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">Type</th>
-                <th className="px-4 py-3 font-semibold">Value</th>
-                <th className="px-4 py-3 font-semibold">Used</th>
-                <th className="px-4 py-3 font-semibold">Window</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                <th className="px-4 py-3 font-semibold">Mã</th>
+                <th className="px-4 py-3 font-semibold">Tên</th>
+                <th className="px-4 py-3 font-semibold">Loại</th>
+                <th className="px-4 py-3 font-semibold">Giá trị</th>
+                <th className="px-4 py-3 font-semibold">Đã dùng</th>
+                <th className="px-4 py-3 font-semibold">Thời gian áp dụng</th>
+                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -226,7 +229,7 @@ export default function AdminVouchersPage() {
                 <tr key={voucher.id} className="hover:bg-white/[0.02]">
                   <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">{voucher.code}</td>
                   <td className="px-4 py-3 text-[#DCE4F8]">{voucher.name}</td>
-                  <td className="px-4 py-3 text-[#94A3B8]">{voucher.discountType}</td>
+                  <td className="px-4 py-3 text-[#94A3B8]">{labelOf(DISCOUNT_TYPE_LABELS, voucher.discountType)}</td>
                   <td className="px-4 py-3 font-mono text-[#DCE4F8]">
                     {voucher.discountType === 'PERCENTAGE'
                       ? `${voucher.discountValue}%`
@@ -236,24 +239,31 @@ export default function AdminVouchersPage() {
                     {voucher.usedCount}/{voucher.usageLimit}
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">
-                    {formatDateTime(voucher.startsAt)} to {formatDateTime(voucher.endsAt)}
+                    {formatDateTime(voucher.startsAt)} → {formatDateTime(voucher.endsAt)}
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge
                       tone={booleanTone(voucher.isActive)}
-                      label={voucher.isActive ? 'active' : 'inactive'}
+                      label={voucher.isActive ? 'Đang bật' : 'Đang tắt'}
                     />
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setScopeVoucher(voucher)}
+                        className="text-[12px] font-bold text-amber-300 hover:underline cursor-pointer"
+                      >
+                        Phạm vi &amp; TK
+                      </button>
                       <button type="button" onClick={() => void openVoucher(voucher, 'detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                        View
+                        Xem
                       </button>
                       <button type="button" onClick={() => void openVoucher(voucher, 'edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                        Edit
+                        Sửa
                       </button>
                       <button type="button" onClick={() => setDeleting(voucher)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
-                        Delete
+                        Xóa
                       </button>
                     </div>
                   </td>
@@ -268,16 +278,16 @@ export default function AdminVouchersPage() {
 
       <AdminModal
         open={modalMode !== null}
-        title={modalMode === 'create' ? 'Create voucher' : modalMode === 'edit' ? 'Edit voucher' : 'Voucher detail'}
+        title={modalMode === 'create' ? 'Tạo mã giảm giá' : modalMode === 'edit' ? 'Sửa mã giảm giá' : 'Chi tiết mã giảm giá'}
         onClose={() => setModalMode(null)}
         footer={
           modalMode === 'detail' ? undefined : (
             <>
               <Button variant="secondary" size="sm" onClick={() => setModalMode(null)} disabled={saving}>
-                Cancel
+                Hủy
               </Button>
               <Button size="sm" onClick={() => void saveVoucher()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Đang lưu...' : 'Lưu'}
               </Button>
             </>
           )
@@ -287,38 +297,38 @@ export default function AdminVouchersPage() {
           <AdminDetailGrid
             items={[
               { label: 'ID', value: selected.id },
-              { label: 'Code', value: selected.code },
-              { label: 'Name', value: selected.name },
-              { label: 'Type', value: selected.discountType },
-              { label: 'Value', value: selected.discountValue },
-              { label: 'Minimum order', value: selected.minimumOrderAmount },
-              { label: 'Maximum discount', value: selected.maximumDiscountAmount },
-              { label: 'Usage', value: `${selected.usedCount}/${selected.usageLimit}` },
-              { label: 'Per account limit', value: selected.perAccountLimit },
-              { label: 'Starts', value: formatDateTime(selected.startsAt) },
-              { label: 'Ends', value: formatDateTime(selected.endsAt) },
-              { label: 'Active', value: selected.isActive ? 'yes' : 'no' },
+              { label: 'Mã', value: selected.code },
+              { label: 'Tên', value: selected.name },
+              { label: 'Loại', value: labelOf(DISCOUNT_TYPE_LABELS, selected.discountType) },
+              { label: 'Giá trị', value: selected.discountValue },
+              { label: 'Đơn tối thiểu', value: selected.minimumOrderAmount },
+              { label: 'Giảm tối đa', value: selected.maximumDiscountAmount },
+              { label: 'Đã dùng', value: `${selected.usedCount}/${selected.usageLimit}` },
+              { label: 'Lượt mỗi tài khoản', value: selected.perAccountLimit },
+              { label: 'Bắt đầu', value: formatDateTime(selected.startsAt) },
+              { label: 'Kết thúc', value: formatDateTime(selected.endsAt) },
+              { label: 'Đang bật', value: selected.isActive ? 'Có' : 'Không' },
             ]}
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Code" value={form.code} onChange={(e) => setForm((current) => ({ ...current, code: e.target.value }))} />
-            <AdminField label="Name" value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminSelectField label="Discount type" value={form.discountType} onChange={(e) => setForm((current) => ({ ...current, discountType: e.target.value as DiscountType }))} options={DISCOUNT_TYPES.map((type) => ({ label: type, value: type }))} />
-            <AdminField label="Discount value" value={form.discountValue} onChange={(e) => setForm((current) => ({ ...current, discountValue: e.target.value }))} />
-            <AdminField label="Minimum order" value={form.minimumOrderAmount} onChange={(e) => setForm((current) => ({ ...current, minimumOrderAmount: e.target.value }))} />
-            <AdminField label="Maximum discount" value={form.maximumDiscountAmount} onChange={(e) => setForm((current) => ({ ...current, maximumDiscountAmount: e.target.value }))} />
-            <AdminField label="Usage limit" value={form.usageLimit} onChange={(e) => setForm((current) => ({ ...current, usageLimit: e.target.value }))} />
-            <AdminField label="Per account limit" value={form.perAccountLimit} onChange={(e) => setForm((current) => ({ ...current, perAccountLimit: e.target.value }))} />
-            <AdminField label="Starts at" type="datetime-local" value={form.startsAt} onChange={(e) => setForm((current) => ({ ...current, startsAt: e.target.value }))} />
-            <AdminField label="Ends at" type="datetime-local" value={form.endsAt} onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))} />
+            <AdminField label="Mã" value={form.code} onChange={(e) => setForm((current) => ({ ...current, code: e.target.value }))} />
+            <AdminField label="Tên" value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} />
+            <AdminSelectField label="Loại giảm" value={form.discountType} onChange={(e) => setForm((current) => ({ ...current, discountType: e.target.value as DiscountType }))} options={DISCOUNT_TYPES.map((type) => ({ label: labelOf(DISCOUNT_TYPE_LABELS, type), value: type }))} />
+            <AdminField label="Mức giảm" value={form.discountValue} onChange={(e) => setForm((current) => ({ ...current, discountValue: e.target.value }))} />
+            <AdminField label="Đơn tối thiểu" value={form.minimumOrderAmount} onChange={(e) => setForm((current) => ({ ...current, minimumOrderAmount: e.target.value }))} />
+            <AdminField label="Giảm tối đa" value={form.maximumDiscountAmount} onChange={(e) => setForm((current) => ({ ...current, maximumDiscountAmount: e.target.value }))} />
+            <AdminField label="Tổng lượt sử dụng" value={form.usageLimit} onChange={(e) => setForm((current) => ({ ...current, usageLimit: e.target.value }))} />
+            <AdminField label="Lượt mỗi tài khoản" value={form.perAccountLimit} onChange={(e) => setForm((current) => ({ ...current, perAccountLimit: e.target.value }))} />
+            <AdminField label="Bắt đầu" type="datetime-local" value={form.startsAt} onChange={(e) => setForm((current) => ({ ...current, startsAt: e.target.value }))} />
+            <AdminField label="Kết thúc" type="datetime-local" value={form.endsAt} onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))} />
             <label className="flex items-center gap-2 pt-6 text-[13px] text-[#DCE4F8]">
               <input
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(e) => setForm((current) => ({ ...current, isActive: e.target.checked }))}
               />
-              Active
+              Đang bật
             </label>
           </div>
         )}
@@ -326,13 +336,21 @@ export default function AdminVouchersPage() {
 
       <ConfirmDialog
         open={deleting !== null}
-        title="Delete voucher"
-        description={`Delete voucher ${deleting?.code}?`}
-        confirmLabel="Delete"
+        title="Xóa mã giảm giá"
+        description={`Xác nhận xóa mã giảm giá ${deleting?.code}?`}
+        confirmLabel="Xóa"
         loading={deleteLoading}
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
       />
+
+      {scopeVoucher && (
+        <AdminVoucherScopeModal
+          key={scopeVoucher.id}
+          voucher={scopeVoucher}
+          onClose={() => setScopeVoucher(null)}
+        />
+      )}
     </div>
   );
 }
