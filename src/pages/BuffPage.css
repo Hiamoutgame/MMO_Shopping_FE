@@ -1,0 +1,75 @@
+.buff-page {
+  color-scheme: dark;
+}
+
+.buff-page :focus-visible {
+  outline: 2px solid #57eaff;
+  outline-offset: 3px;
+}
+
+.buff-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(125, 174, 255, 0.22);
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, rgba(16, 26, 54, 0.78), rgba(7, 12, 26, 0.78));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 15px 50px rgba(2, 5, 14, 0.34);
+}
+
+.buff-control {
+  border: 1px solid rgba(125, 174, 255, 0.22);
+  border-radius: 0.75rem;
+  background: rgba(6, 11, 24, 0.75);
+  color: #f1f5ff;
+  transition:
+    transform 160ms var(--ease-out),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+button.buff-control:active {
+  transform: scale(0.97);
+}
+
+.buff-control[aria-pressed='true'] {
+  border-color: rgba(87, 234, 255, 0.65);
+  background: rgba(14, 165, 233, 0.16);
+  color: #ecfeff;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.16);
+}
+
+.buff-control:focus {
+  outline: none;
+  border-color: #57eaff;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.buff-control:hover {
+    border-color: rgba(87, 234, 255, 0.45);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .buff-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #0b1224;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buff-control {
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  button.buff-control:hover,
+  button.buff-control:active {
+    transform: none;
+  }
+}

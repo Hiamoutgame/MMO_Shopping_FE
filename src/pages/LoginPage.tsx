@@ -58,17 +58,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="w-full rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-sm flex flex-col gap-6">
+    <div className="galaxy-glass w-full rounded-2xl p-7 sm:p-8 flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-2xl font-extrabold text-slate-900">Đăng nhập</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="text-2xl font-extrabold text-[#f1f5ff]">Đăng nhập</h1>
+        <p className="text-sm text-[#b4c2e0]">
           Truy cập giỏ hàng, ví và lịch sử đơn hàng của bạn
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
             Email
           </label>
           <Input
@@ -77,15 +77,15 @@ export default function LoginPage() {
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           />
-          {errors.email && <span className="text-xs font-medium text-rose-600">{errors.email}</span>}
+          {errors.email && <span className="text-xs font-medium text-rose-300">{errors.email}</span>}
         </div>
 
         <div className="flex flex-col gap-2">
           <div className="flex justify-between items-center">
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
               Mật khẩu
             </label>
-            <Link to={APP_CONSTANTS.ROUTES.CONTACT} className="text-xs font-semibold text-emerald-700 hover:underline">
+            <Link to={APP_CONSTANTS.ROUTES.CONTACT} className="text-xs font-semibold text-sky-300 hover:underline">
               Quên mật khẩu?
             </Link>
           </div>
@@ -95,7 +95,7 @@ export default function LoginPage() {
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
           />
-          {errors.password && <span className="text-xs font-medium text-rose-600">{errors.password}</span>}
+          {errors.password && <span className="text-xs font-medium text-rose-300">{errors.password}</span>}
         </div>
 
         <Button type="submit" size="lg" variant="primary" className="w-full mt-2" disabled={loading}>
@@ -103,9 +103,9 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <div className="text-center text-xs text-slate-600 pt-4 border-t border-slate-100">
+      <div className="text-center text-xs text-[#b4c2e0] pt-4 border-t border-sky-300/15">
         Chưa có tài khoản?{' '}
-        <Link to={APP_CONSTANTS.ROUTES.REGISTER} className="text-emerald-700 font-bold hover:underline">
+        <Link to={APP_CONSTANTS.ROUTES.REGISTER} className="text-sky-300 font-bold hover:underline">
           Đăng ký ngay
         </Link>
       </div>

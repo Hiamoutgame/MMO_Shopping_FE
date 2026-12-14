@@ -18,15 +18,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   tokens: null,
   isAuthenticated: false,
-  isInitializing: false,
+  isInitializing: Boolean(session.getAccessToken()),
   setAuth: (user, tokens) => {
     session.setTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken });
-    set({ user, tokens, isAuthenticated: true });
+    set({ user, tokens, isAuthenticated: true, isInitializing: false });
   },
   setUser: (user) => set({ user, isAuthenticated: true }),
   clearAuth: () => {
     session.clear();
-    set({ user: null, tokens: null, isAuthenticated: false });
+    set({ user: null, tokens: null, isAuthenticated: false, isInitializing: false });
   },
   startInitializing: () => set({ isInitializing: true }),
   finishInitializing: () => set({ isInitializing: false }),

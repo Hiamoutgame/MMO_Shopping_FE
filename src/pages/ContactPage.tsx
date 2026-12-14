@@ -11,7 +11,7 @@ const initialFormData = { fullName: '', email: '', subject: '', message: '' };
 
 function FieldError({ id, children }: { id: string; children?: string }) {
   return children ? (
-    <span id={id} className="text-xs font-medium text-rose-600" role="alert">
+    <span id={id} className="text-xs font-medium text-rose-300" role="alert">
       {children}
     </span>
   ) : null;
@@ -48,24 +48,24 @@ export default function ContactPage() {
     <PageContainer className="flex flex-col gap-8">
       <header className="flex flex-col items-start gap-2.5">
         <Chip status="online">Hỗ trợ khách hàng</Chip>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-4xl">
           Liên hệ với chúng tôi
         </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+        <p className="max-w-xl text-sm leading-relaxed text-[#b4c2e0] sm:text-base">
           Chủ shop MMO Shopping hỗ trợ trực tiếp các vấn đề về bàn giao kênh TikTok, đơn buff tương tác và đối soát nạp ví.
         </p>
       </header>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-        <section className="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 lg:col-span-7">
-          <h2 className="text-xl font-bold text-slate-900">Gửi yêu cầu hỗ trợ</h2>
+        <section className="galaxy-glass flex flex-col gap-6 rounded-2xl p-6 sm:p-8 lg:col-span-7">
+          <h2 className="text-xl font-bold text-[#f1f5ff]">Gửi yêu cầu hỗ trợ</h2>
 
           {submitted && (
             <div
-              className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"
+              className="flex items-start gap-2.5 rounded-xl border border-sky-400/35 bg-sky-950/50 p-4 text-sm font-medium text-sky-100"
               role="status"
             >
-              <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
+              <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-sky-300" />
               <span>
                 Yêu cầu hỗ trợ đã được ghi nhận. Chủ shop sẽ phản hồi qua email trong thời gian sớm nhất.
               </span>
@@ -75,7 +75,7 @@ export default function ContactPage() {
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <label htmlFor="contact-full-name" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <label htmlFor="contact-full-name" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
                   Họ và tên
                 </label>
                 <Input
@@ -89,7 +89,7 @@ export default function ContactPage() {
                 <FieldError id="full-name-error">{errors.fullName}</FieldError>
               </div>
               <div className="flex flex-col gap-2">
-                <label htmlFor="contact-email" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <label htmlFor="contact-email" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
                   Email
                 </label>
                 <Input
@@ -106,7 +106,7 @@ export default function ContactPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label htmlFor="contact-subject" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label htmlFor="contact-subject" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
                 Tiêu đề
               </label>
               <Input
@@ -121,7 +121,7 @@ export default function ContactPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label htmlFor="contact-message" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              <label htmlFor="contact-message" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
                 Nội dung yêu cầu
               </label>
               <textarea
@@ -132,7 +132,7 @@ export default function ContactPage() {
                 aria-invalid={Boolean(errors.message)}
                 aria-describedby="message-error"
                 onChange={(event) => updateField('message', event.target.value)}
-                className="w-full resize-none rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className="w-full resize-none rounded-xl border border-sky-300/20 bg-[#060b18]/80 p-4 text-sm text-[#f1f5ff] outline-none transition-[border-color,box-shadow] placeholder:text-[#7c8eb5] focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
               />
               <FieldError id="message-error">{errors.message}</FieldError>
             </div>
@@ -162,9 +162,9 @@ export default function ContactPage() {
             desc="Kênh trao đổi nhanh khi bàn giao kênh TikTok"
             icon={<ChatCircle size={20} weight="duotone" />}
           />
-          <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-[#F1F5F9] p-5">
-            <h2 className="text-sm font-bold text-slate-900">Thời gian làm việc</h2>
-            <p className="text-xs leading-relaxed text-slate-600">
+          <div className="galaxy-glass flex flex-col gap-2 rounded-2xl p-5">
+            <h2 className="text-sm font-bold text-[#f1f5ff]">Thời gian làm việc</h2>
+            <p className="text-xs leading-relaxed text-[#b4c2e0]">
               Hệ thống nạp ví và đặt hàng hoạt động 24/7. Chủ shop trực tuyến hỗ trợ bàn giao và giải quyết khiếu nại từ 8:00 đến 23:00 mỗi ngày.
             </p>
           </div>

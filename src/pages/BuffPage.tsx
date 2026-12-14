@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle,
@@ -11,7 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { APP_CONSTANTS } from '../common/const/app';
 import { Button } from '../components/Button/Button';
-import { cn } from '../common/libs/cn';
+import './BuffPage.css';
 
 type PlatformKey = 'tiktok' | 'facebook' | 'youtube';
 type ServiceKey = 'like' | 'follow' | 'view';
@@ -23,6 +24,7 @@ interface BuffPackage {
   minQty: number;
   maxQty: number;
   note: string;
+  icon: typeof Heart;
 }
 
 const PLATFORMS: { key: PlatformKey; label: string }[] = [
@@ -39,6 +41,7 @@ const SERVICES: BuffPackage[] = [
     minQty: 100,
     maxQty: 50000,
     note: 'Áp dụng cho video hoặc bài viết ở chế độ công khai.',
+    icon: Heart,
   },
   {
     key: 'follow',
@@ -47,6 +50,7 @@ const SERVICES: BuffPackage[] = [
     minQty: 100,
     maxQty: 20000,
     note: 'Nhập đường dẫn trang cá nhân hoặc kênh cần tăng.',
+    icon: Users,
   },
   {
     key: 'view',
@@ -55,6 +59,7 @@ const SERVICES: BuffPackage[] = [
     minQty: 500,
     maxQty: 200000,
     note: 'Tăng tốc độ phân phối hiển thị cho video ngắn và dài.',
+    icon: Eye,
   },
 ];
 
@@ -66,22 +71,14 @@ export default function BuffPage() {
   const [urlError, setUrlError] = useState<string | null>(null);
   const [submittedNotice, setSubmittedNotice] = useState(false);
 
-  const activeService = useMemo(
-    () => SERVICES.find((item) => item.key === service) ?? SERVICES[0],
-    [service]
-  );
+  const activeService = SERVICES.find((item) => item.key === service) ?? SERVICES[0];
+  const platformLabel = PLATFORMS.find((item) => item.key === platform)?.label;
 
-  const renderServiceIcon = (key: ServiceKey) => {
-    if (key === 'like') return <Heart size={18} weight="duotone" />;
-    if (key === 'follow') return <Users size={18} weight="duotone" />;
-    return <Eye size={18} weight="duotone" />;
-  };
-
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = targetUrl.trim();
     if (!trimmed || (!trimmed.startsWith('http://') && !trimmed.startsWith('https://'))) {
-      setUrlError('Vui lòng nhập đường dẫn hợp lệ bắt đầu bằng https://');
+      setUrlError('Vui lòng nhập đường dẫn hợp lệ bắt đầu bằng http:// hoặc https://.');
       setSubmittedNotice(false);
       return;
     }
@@ -90,26 +87,24 @@ export default function BuffPage() {
   };
 
   return (
-    <div className="w-full bg-[#F8FAFC] py-10 text-slate-900">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-col gap-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Buff tương tác đa nền tảng
+    <div className="buff-page w-full pb-12 text-[#f1f5ff] sm:pb-16">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <header className="mx-auto max-w-2xl py-12 text-center sm:py-16">
+          <h1 className="hero-enter text-4xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-5xl">
+            Buff tương tác <span className="galaxy-gradient-text">đa nền tảng</span>
           </h1>
-          <p className="max-w-[65ch] text-sm text-slate-600 sm:text-base">
-            Chọn nền tảng, loại tương tác và dán đường dẫn công khai để chuẩn bị đơn tăng trưởng cho kênh của bạn.
+          <p className="hero-enter hero-enter-delay-1 mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[#b4c2e0] sm:text-base">
+            Chọn nền tảng, loại tương tác và nhập đường dẫn công khai để kiểm tra cấu hình yêu cầu.
           </p>
-        </div>
+        </header>
 
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-          {/* Left: Form */}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7 sm:p-8"
+            className="buff-panel flex min-w-0 flex-col gap-6 p-5 sm:p-8"
           >
-            {/* Platform Selection */}
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-bold text-slate-900">Nền tảng</label>
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-bold text-[#f1f5ff]">Nền tảng</legend>
               <div className="grid grid-cols-3 gap-2.5">
                 {PLATFORMS.map((item) => {
                   const isActive = platform === item.key;
@@ -117,90 +112,84 @@ export default function BuffPage() {
                     <button
                       key={item.key}
                       type="button"
+                      aria-pressed={isActive}
                       onClick={() => {
                         setPlatform(item.key);
                         setSubmittedNotice(false);
                       }}
-                      className={cn(
-                        'h-11 rounded-xl border text-sm font-bold transition-colors cursor-pointer',
-                        isActive
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      )}
+                      className="buff-control min-h-11 cursor-pointer px-2 text-sm font-bold"
                     >
                       {item.label}
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
-            {/* Service Type */}
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-bold text-slate-900">Loại tương tác</label>
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-bold text-[#f1f5ff]">Loại tương tác</legend>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {SERVICES.map((item) => {
-                  const isActive = service === item.key;
+                  const Icon = item.icon;
                   return (
                     <button
                       key={item.key}
                       type="button"
+                      aria-pressed={service === item.key}
                       onClick={() => {
                         setService(item.key);
                         setQuantity(Math.max(item.minQty, Math.min(quantity, item.maxQty)));
                         setSubmittedNotice(false);
                       }}
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm font-bold transition-colors cursor-pointer',
-                        isActive
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-slate-100'
-                      )}
+                      className="buff-control flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left text-sm font-bold"
                     >
-                      <span className={isActive ? 'text-emerald-700' : 'text-slate-500'}>
-                        {renderServiceIcon(item.key)}
-                      </span>
+                      <Icon aria-hidden="true" size={18} weight="duotone" className="shrink-0 text-sky-300" />
                       <span>{item.label}</span>
                     </button>
                   );
                 })}
               </div>
-              <p className="text-xs text-slate-500">{activeService.note}</p>
-            </div>
+              <p className="mt-2 text-xs text-[#9fb0d4]">{activeService.note}</p>
+            </fieldset>
 
-            {/* Target URL Input */}
             <div className="flex flex-col gap-2">
-              <label htmlFor="buff-target-url" className="text-sm font-bold text-slate-900">
+              <label htmlFor="buff-target-url" className="text-sm font-bold text-[#f1f5ff]">
                 Đường dẫn bài viết hoặc kênh
               </label>
               <div className="relative">
                 <LinkSimple
                   size={18}
                   weight="regular"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sky-300"
                 />
                 <input
                   id="buff-target-url"
                   type="url"
                   value={targetUrl}
+                  aria-invalid={Boolean(urlError)}
+                  aria-describedby={urlError ? 'buff-target-help buff-target-error' : 'buff-target-help'}
                   onChange={(event) => {
                     setTargetUrl(event.target.value);
                     if (urlError) setUrlError(null);
                     setSubmittedNotice(false);
                   }}
-                  placeholder="https://www.tiktok.com/@kenhcuaban/video/..."
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-10 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white"
+                  placeholder="https://…"
+                  className="buff-control h-11 w-full pl-10 pr-4 text-sm placeholder:text-[#7c8eb5]"
                 />
               </div>
-              <p className="text-xs text-slate-500">
+              <p id="buff-target-help" className="text-xs text-[#9fb0d4]">
                 Đảm bảo tài khoản và bài viết đang bật công khai trước khi gửi yêu cầu.
               </p>
-              {urlError && <p className="text-xs font-semibold text-rose-600">{urlError}</p>}
+              {urlError && (
+                <p id="buff-target-error" role="alert" className="text-xs font-semibold text-rose-300">
+                  {urlError}
+                </p>
+              )}
             </div>
 
-            {/* Quantity Input */}
             <div className="flex flex-col gap-2">
-              <label htmlFor="buff-quantity" className="text-sm font-bold text-slate-900">
+              <label htmlFor="buff-quantity" className="text-sm font-bold text-[#f1f5ff]">
                 Số lượng cần tăng
               </label>
               <input
@@ -210,80 +199,81 @@ export default function BuffPage() {
                 max={activeService.maxQty}
                 step={100}
                 value={quantity}
+                aria-describedby="buff-quantity-help"
                 onChange={(event) => {
                   const next = Number(event.target.value) || activeService.minQty;
                   setQuantity(next);
                   setSubmittedNotice(false);
                 }}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 font-mono text-sm font-bold text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:bg-white"
+                className="buff-control h-11 w-full px-4 font-mono text-sm font-bold tabular-nums"
               />
-              <p className="text-xs text-slate-500">
+              <p id="buff-quantity-help" className="text-xs text-[#9fb0d4]">
                 Giới hạn từ {activeService.minQty.toLocaleString('vi-VN')} đến{' '}
                 {activeService.maxQty.toLocaleString('vi-VN')} {activeService.unitLabel}.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button type="submit" variant="primary" size="lg">
+              <Button type="submit" variant="primary" size="lg" className="rounded-xl">
                 Kiểm tra cấu hình đơn
               </Button>
-              <Link to={APP_CONSTANTS.ROUTES.CONTACT}>
-                <Button type="button" variant="secondary" size="lg">
-                  Nhờ chủ shop tư vấn
-                </Button>
+              <Link
+                to={APP_CONSTANTS.ROUTES.CONTACT}
+                className="rounded-lg px-2 py-2 text-sm font-semibold text-sky-300 underline-offset-4 hover:text-sky-200 hover:underline"
+              >
+                Nhờ chủ shop tư vấn
               </Link>
             </div>
 
             {submittedNotice && (
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-                <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
+              <div
+                role="status"
+                className="flex items-start gap-3 rounded-xl border border-sky-400/35 bg-sky-950/50 p-4 text-sm text-sky-100"
+              >
+                <CheckCircle aria-hidden="true" size={20} weight="fill" className="mt-0.5 shrink-0 text-sky-300" />
                 <div>
-                  <div className="font-bold">Thông tin đơn đã hợp lệ</div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-emerald-800">
-                    Gói {activeService.label} trên {PLATFORMS.find((p) => p.key === platform)?.label} với số lượng{' '}
-                    {quantity.toLocaleString('vi-VN')} {activeService.unitLabel} đã sẵn sàng. Vui lòng liên hệ trực tiếp tại trang Liên hệ hoặc kiểm tra số dư Ví để hoàn tất xác nhận đơn.
+                  <div className="font-bold">Cấu hình yêu cầu hợp lệ</div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-sky-100/90">
+                    Bạn có thể liên hệ chủ shop để đặt dịch vụ theo cấu hình này.
                   </p>
                 </div>
               </div>
             )}
           </form>
 
-          {/* Right: Order Summary & Notes */}
-          <aside className="flex flex-col gap-5 lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <aside className="flex min-w-0 flex-col gap-5">
+            <div className="buff-panel p-5 sm:p-6">
               <div className="mb-4 flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  <TrendUp size={18} weight="duotone" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-300/20 bg-sky-400/10 text-sky-300">
+                  <TrendUp aria-hidden="true" size={18} weight="duotone" />
                 </div>
-                <h2 className="text-base font-extrabold text-slate-900">Tóm tắt yêu cầu</h2>
+                <h2 className="text-lg font-extrabold text-[#f1f5ff]">Tóm tắt yêu cầu</h2>
               </div>
 
-              <dl className="divide-y divide-slate-100 text-sm">
+              <dl className="divide-y divide-sky-300/15 text-sm [&>div]:gap-3 [&_dd]:text-right">
                 <div className="flex items-center justify-between py-3">
-                  <dt className="text-slate-500">Nền tảng</dt>
-                  <dd className="font-bold text-slate-900">
-                    {PLATFORMS.find((p) => p.key === platform)?.label}
-                  </dd>
+                  <dt className="text-[#9fb0d4]">Nền tảng</dt>
+                  <dd className="font-bold text-[#f1f5ff]">{platformLabel}</dd>
                 </div>
                 <div className="flex items-center justify-between py-3">
-                  <dt className="text-slate-500">Dịch vụ</dt>
-                  <dd className="font-bold text-slate-900">{activeService.label}</dd>
+                  <dt className="text-[#9fb0d4]">Dịch vụ</dt>
+                  <dd className="font-bold text-[#f1f5ff]">{activeService.label}</dd>
                 </div>
                 <div className="flex items-center justify-between py-3">
-                  <dt className="text-slate-500">Số lượng</dt>
-                  <dd className="font-mono font-bold text-emerald-700">
+                  <dt className="text-[#9fb0d4]">Số lượng</dt>
+                  <dd className="font-mono font-bold tabular-nums text-sky-300">
                     {quantity.toLocaleString('vi-VN')} {activeService.unitLabel}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-[#F1F5F9] p-6">
-              <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Info size={18} weight="duotone" className="text-emerald-700" />
+            <div className="buff-panel p-5 sm:p-6">
+              <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#f1f5ff]">
+                <Info aria-hidden="true" size={18} weight="duotone" className="text-sky-300" />
                 <span>Lưu ý khi chạy Buff</span>
-              </div>
-              <ul className="space-y-2 text-xs leading-relaxed text-slate-600">
+              </h2>
+              <ul className="space-y-2 text-xs leading-relaxed text-[#b4c2e0]">
                 <li>Không đổi tên người dùng hoặc chuyển sang chế độ riêng tư trong lúc đơn đang chạy.</li>
                 <li>Không đặt nhiều đơn cùng lúc cho cùng một đường dẫn để tránh sai lệch bộ đếm.</li>
                 <li>Số dư thanh toán được quản lý tập trung qua ví trong tài khoản của bạn.</li>

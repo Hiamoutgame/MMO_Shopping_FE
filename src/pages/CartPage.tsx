@@ -51,7 +51,7 @@ export default function CartPage() {
     <PageContainer className="flex flex-col gap-8">
       <header className="flex flex-col items-start gap-2.5">
         <Chip status="online">Quản lý đơn hàng</Chip>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-4xl">
           Giỏ hàng của bạn ({getTotalItems()})
         </h1>
       </header>
@@ -59,14 +59,14 @@ export default function CartPage() {
       {items.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <section className="flex flex-col gap-4 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="flex items-center justify-between border-b border-sky-300/15 pb-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
                 Danh sách kênh đã chọn ({items.length})
               </span>
               <button
                 type="button"
                 onClick={clearCart}
-                className="text-xs font-semibold text-slate-500 transition-colors hover:text-rose-600 cursor-pointer"
+                className="text-xs font-semibold text-[#9fb0d4] transition-colors hover:text-rose-300 cursor-pointer"
               >
                 Xóa tất cả
               </button>

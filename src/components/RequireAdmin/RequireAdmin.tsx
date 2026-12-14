@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../common/stores/useAuthStore';
 import { APP_CONSTANTS } from '../../common/const/app';
+import { ensureSessionRestored } from '../../hooks/useSessionRestore';
 
 export interface RequireAdminProps {
   children: React.ReactNode;
@@ -11,6 +13,12 @@ export function RequireAdmin({ children }: RequireAdminProps) {
   const isInitializing = useAuthStore((state) => state.isInitializing);
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      void ensureSessionRestored();
+    }
+  }, [isAuthenticated]);
 
   if (isInitializing) {
     return null;

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { identityApi } from '../common/apis/identityApi';
@@ -13,61 +13,82 @@ const ADMIN_DEFAULT_REDIRECT_PATHS = new Set<string>([
   APP_CONSTANTS.ROUTES.REGISTER,
 ]);
 
+let inFlightRestore: Promise<void> | null = null;
+let hasAttemptedRestore = false;
+
+/**
+ * Restores the authenticated user at most once per page load (deduplicating StrictMode
+ * double-mounts and avoiding duplicate `/auth/me` calls on route navigation).
+ */
+export function ensureSessionRestored(onAdminRedirect?: () => void): Promise<void> {
+  const store = useAuthStore.getState();
+
+  if (!session.getAccessToken()) {
+    hasAttemptedRestore = true;
+    store.finishInitializing();
+    return Promise.resolve();
+  }
+
+  if (store.isAuthenticated || hasAttemptedRestore) {
+    store.finishInitializing();
+    return Promise.resolve();
+  }
+
+  if (inFlightRestore) {
+    return inFlightRestore;
+  }
+
+  store.startInitializing();
+
+  inFlightRestore = (async () => {
+    try {
+      const me = await identityApi.me();
+      const user = mapMeToUser(me);
+      useAuthStore.getState().setUser(user);
+
+      if (
+        user.role === 'admin' &&
+        ADMIN_DEFAULT_REDIRECT_PATHS.has(window.location.pathname)
+      ) {
+        onAdminRedirect?.();
+      }
+    } catch {
+      // Refresh flow / session expiry is handled by httpClient;
+      // network errors stop automatic retries for this page load.
+    } finally {
+      hasAttemptedRestore = true;
+      useAuthStore.getState().finishInitializing();
+      inFlightRestore = null;
+    }
+  })();
+
+  return inFlightRestore;
+}
+
 export function useSessionRestore() {
   const navigate = useNavigate();
-  const startInitializing = useAuthStore((state) => state.startInitializing);
-  const finishInitializing = useAuthStore((state) => state.finishInitializing);
-  const setUser = useAuthStore((state) => state.setUser);
+  const navigateRef = useRef(navigate);
   const clearAuth = useAuthStore((state) => state.clearAuth);
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   useEffect(() => {
     setSessionExpiredHandler(() => {
       clearAuth();
       const current = `${window.location.pathname}${window.location.search}`;
-      navigate(`${APP_CONSTANTS.ROUTES.LOGIN}?returnTo=${encodeURIComponent(current)}`, {
+      navigateRef.current(`${APP_CONSTANTS.ROUTES.LOGIN}?returnTo=${encodeURIComponent(current)}`, {
         replace: true,
       });
     });
 
     return () => setSessionExpiredHandler(null);
-  }, [clearAuth, navigate]);
+  }, [clearAuth]);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function restore() {
-      if (!session.getAccessToken()) {
-        finishInitializing();
-        return;
-      }
-
-      startInitializing();
-      try {
-        const me = await identityApi.me();
-        if (!cancelled) {
-          const user = mapMeToUser(me);
-          setUser(user);
-
-          if (
-            user.role === 'admin' &&
-            ADMIN_DEFAULT_REDIRECT_PATHS.has(window.location.pathname)
-          ) {
-            navigate(APP_CONSTANTS.ROUTES.ADMIN, { replace: true });
-          }
-        }
-      } catch {
-        // Refresh flow / session expiry handled by the HTTP client.
-      } finally {
-        if (!cancelled) {
-          finishInitializing();
-        }
-      }
-    }
-
-    void restore();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [finishInitializing, navigate, setUser, startInitializing]);
+    void ensureSessionRestored(() => {
+      navigateRef.current(APP_CONSTANTS.ROUTES.ADMIN, { replace: true });
+    });
+  }, []);
 }

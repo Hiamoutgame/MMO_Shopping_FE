@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Galaxy SMM — TikTok Services</title>
+<style>
+:root {
+  --bg: #05050a;
+  --panel: rgba(16, 17, 34, .68);
+  --line: rgba(164, 153, 255, .22);
+  --text: #f5f4ff;
+  --muted: #aaa9c7;
+  --cyan: #57eaff;
+  --purple: #a879ff;
+  --pink: #ff75d8;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; color: var(--text);
+  background: var(--bg); font-family: Inter, ui-sans-serif, system-ui, Arial, sans-serif;
+  overflow-x: hidden;
+}
+#space {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: -3; pointer-events: none;
+}
+.nebula {
+  position: fixed; inset: -15%; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 34%, rgba(83, 42, 180, .27), transparent 34%),
+    radial-gradient(ellipse at 78% 27%, rgba(14, 125, 190, .22), transparent 31%),
+    radial-gradient(ellipse at 56% 76%, rgba(160, 38, 143, .2), transparent 38%),
+    radial-gradient(ellipse at 44% 48%, rgba(53, 47, 125, .16), transparent 42%);
+  filter: blur(35px);
+  animation: nebulaDrift 28s ease-in-out infinite alternate;
+}
+@keyframes nebulaDrift {
+  from { transform: translate3d(-1%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 2%, 0) scale(1.08); }
+}
+.noise {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .12;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+}
+header {
+  width: min(1180px, calc(100% - 36px)); margin: 0 auto;
+  padding: 22px 0; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+.brand { display:flex; align-items:center; gap:11px; font-weight:800; letter-spacing:.4px; }
+.logo {
+  width: 38px; height: 38px; border-radius: 12px; display:grid; place-items:center;
+  background: linear-gradient(135deg, #8a5cff, #22d9f3);
+  box-shadow: 0 0 25px rgba(113, 92, 255, .45); font-size: 19px;
+}
+nav { display:flex; align-items:center; gap:25px; }
+nav a { color:#c8c6df; text-decoration:none; font-size:13px; transition:.2s; }
+nav a:hover { color:var(--cyan); }
+.nav-btn {
+  color:white; text-decoration:none; padding:10px 16px; border-radius:999px;
+  background:linear-gradient(100deg,#7651e9,#0caecb); font-size:13px; font-weight:700;
+  box-shadow:0 0 22px rgba(84, 106, 255, .25);
+}
+main { width:min(1180px, calc(100% - 36px)); margin:0 auto; }
+.hero { text-align:center; padding:78px 0 42px; }
+.eyebrow {
+  display:inline-flex; gap:8px; align-items:center; padding:8px 13px; border-radius:99px;
+  border:1px solid rgba(115,220,255,.25); background:rgba(37,133,172,.1);
+  color:#9ceeff; font-size:12px; letter-spacing:1.3px; text-transform:uppercase;
+}
+.pulse { width:7px; height:7px; border-radius:50%; background:#63f5ff; box-shadow:0 0 12px #63f5ff; }
+h1 {
+  margin:22px 0 13px; font-size:clamp(36px, 6vw, 66px); line-height:1.06;
+  letter-spacing:-2.4px;
+}
+.gradient-text {
+  background:linear-gradient(90deg,#fff 5%,#b9a2ff 42%,#69edff 76%,#fff);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero p { max-width:660px; margin:0 auto; color:#b9b7d2; line-height:1.75; font-size:15px; }
+.hero-actions { display:flex; justify-content:center; gap:12px; margin-top:27px; flex-wrap:wrap; }
+.btn {
+  border:0; cursor:pointer; text-decoration:none; border-radius:12px; padding:13px 19px;
+  color:white; font-weight:750; font-size:14px; transition:transform .2s, box-shadow .2s;
+}
+.btn:hover { transform:translateY(-2px); }
+.btn-primary {
+  background:linear-gradient(100deg,#8957ff,#18bde0);
+  box-shadow:0 0 24px rgba(103,105,255,.38), inset 0 1px rgba(255,255,255,.25);
+}
+.btn-ghost { border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.055); }
+.section-head { display:flex; justify-content:space-between; align-items:end; gap:16px; margin:42px 0 18px; }
+.section-head h2 { margin:0; font-size:24px; letter-spacing:-.5px; }
+.section-head p { margin:7px 0 0; color:var(--muted); font-size:13px; }
+.cards { display:grid; grid-template-columns:repeat(3,1fr); gap:17px; }
+.glass {
+  position:relative; isolation:isolate; overflow:hidden;
+  border:1px solid var(--line); border-radius:19px;
+  background:linear-gradient(145deg,rgba(31,29,61,.76),rgba(9,13,27,.72));
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  box-shadow:0 15px 55px rgba(0,0,0,.22);
+}
+.service-card { padding:22px; transition:transform .25s,border-color .25s; }
+.service-card::before {
+  content:""; position:absolute; inset:-1px; z-index:-1; opacity:0;
+  background:conic-gradient(from var(--angle,0deg),transparent 0 68%,#5deaff 76%,#b27aff 84%,transparent 92%);
+  animation:beam 3s linear infinite;
+}
+.service-card::after {
+  content:""; position:absolute; inset:1px; z-index:-1; border-radius:18px;
+  background:linear-gradient(145deg,rgba(25,24,51,.97),rgba(8,12,25,.96));
+}
+.service-card:hover { transform:translateY(-6px); border-color:rgba(105,226,255,.6); }
+.service-card:hover::before { opacity:1; }
+@keyframes beam { to { transform:rotate(360deg); } }
+.card-icon {
+  width:46px; height:46px; border-radius:14px; display:grid; place-items:center;
+  font-size:22px; margin-bottom:18px;
+  background:linear-gradient(135deg,rgba(153,104,255,.25),rgba(61,220,255,.14));
+  border:1px solid rgba(169,157,255,.22);
+}
+.service-card h3 { margin:0 0 8px; font-size:18px; }
+.service-card p { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+.card-bottom { display:flex; align-items:center; justify-content:space-between; margin-top:20px; }
+.price { color:#9defff; font-weight:800; font-size:14px; }
+.tag { color:#c8b8ff; background:rgba(142,103,255,.13); border:1px solid rgba(163,132,255,.2); padding:5px 9px; border-radius:99px; font-size:11px; }
+.order-wrap { display:grid; grid-template-columns:1.2fr .8fr; gap:18px; margin:18px 0 75px; }
+.order-form,.summary { padding:25px; }
+.order-form h2,.summary h2 { margin:0 0 7px; font-size:21px; }
+.sub { color:var(--muted); font-size:13px; margin:0 0 23px; }
+label { display:block; font-size:13px; font-weight:650; margin:17px 0 8px; color:#e3e0fa; }
+input,select {
+  width:100%; padding:14px 14px; color:#f5f4ff; outline:none;
+  border:1px solid rgba(172,164,230,.2); border-radius:11px;
+  background:rgba(4,8,19,.65); font:inherit; font-size:14px;
+  transition:border-color .2s,box-shadow .2s;
+}
+input:focus,select:focus { border-color:#63dff5; box-shadow:0 0 0 3px rgba(74,210,241,.1); }
+select option { background:#101225; }
+.hint { color:#8888aa; font-size:11px; margin-top:7px; }
+.summary { display:flex; flex-direction:column; }
+.summary-box { margin-top:12px; padding:17px; border-radius:14px; background:rgba(4,8,19,.48); border:1px solid rgba(255,255,255,.08); }
+.sum-line { display:flex; justify-content:space-between; gap:12px; color:#b9b7d2; font-size:13px; margin:10px 0; }
+.sum-line strong { color:#fff; text-align:right; }
+.total { border-top:1px solid rgba(255,255,255,.1); padding-top:16px; margin-top:16px; font-size:15px; }
+.total strong { color:#8df0ff; font-size:23px; }
+.summary .btn { width:100%; margin-top:auto; padding:15px; }
+.disclaimer { color:#8888a8; font-size:11px; line-height:1.55; margin:13px 0 0; }
+footer { border-top:1px solid rgba(255,255,255,.08); padding:23px 18px; text-align:center; color:#777895; font-size:12px; }
+.toast {
+  position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px);
+  background:#151a2c; border:1px solid rgba(105,226,255,.4); color:white;
+  padding:13px 18px; border-radius:12px; opacity:0; pointer-events:none; transition:.25s;
+  box-shadow:0 0 25px rgba(64,206,255,.2); z-index:5; font-size:13px;
+}
+.toast.show { opacity:1; transform:translate(-50%,0); }
+@media (max-width:800px) {
+  nav { gap:13px; } nav a:not(.nav-btn) { display:none; }
+  .cards { grid-template-columns:1fr; }
+  .order-wrap { grid-template-columns:1fr; }
+  .hero { padding-top:60px; }
+  .section-head { align-items:start; flex-direction:column; }
+}
+@media (max-width:480px) {
+  header,main { width:calc(100% - 26px); }
+  header { padding:16px 0; }
+  .brand { font-size:14px; }
+  .logo { width:34px; height:34px; }
+  .nav-btn { padding:9px 12px; font-size:12px; }
+  .hero { padding:53px 0 28px; }
+  h1 { letter-spacing:-1.5px; }
+  .hero p { font-size:14px; }
+  .order-form,.summary { padding:19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<div class="nebula" aria-hidden="true"></div>
+<div class="noise" aria-hidden="true"></div>
+
+<header>
+  <div class="brand"><div class="logo">✦</div><span>GALAXY <span style="color:#7deaff">SMM</span></span></div>
+  <nav>
+    <a href="#services">Dịch vụ</a><a href="#order">Tạo đơn</a><a href="#about">Giới thiệu</a>
+    <a class="nav-btn" href="#order">Bắt đầu ngay ↗</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero" id="about">
+    <div class="eyebrow"><span class="pulse"></span> THE NEXT SOCIAL EXPERIENCE</div>
+    <h1>Đưa kênh của bạn<br><span class="gradient-text">toả sáng giữa ngân hà</span></h1>
+    <p>Không gian quản lý dịch vụ mạng xã hội với giao diện hiện đại, tốc độ và trải nghiệm mượt mà. Khám phá các gói dịch vụ trong vũ trụ Galaxy.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#order">✦ Khám phá dịch vụ</a>
+      <a class="btn btn-ghost" href="#services">Xem các gói dịch vụ</a>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="section-head">
+      <div><h2>Dịch vụ nổi bật</h2><p>Lựa chọn gói phù hợp với nhu cầu của bạn</p></div>
+      <span class="tag">GALAXY COLLECTION</span>
+    </div>
+    <div class="cards">
+      <article class="glass service-card">
+        <div class="card-icon">✧</div><h3>Gói Follow</h3>
+        <p>Gói dịch vụ hỗ trợ hiển thị và quản lý chỉ số người theo dõi trên TikTok.</p>
+        <div class="card-bottom"><span class="price">Từ 20.000đ</span><span class="tag">FOLLOW</span></div>
+      </article>
+      <article class="glass service-card">
+        <div class="card-icon">♡</div><h3>Gói Tim</h3>
+        <p>Gói dịch vụ tương tác lượt thích, trình bày rõ ràng và dễ lựa chọn.</p>
+        <div class="card-bottom"><span class="price">Từ 5.000đ</span><span class="tag">LIKE</span></div>
+      </article>
+      <article class="glass service-card">
+        <div class="card-icon">◉</div><h3>Gói View</h3>
+        <p>Gói dịch vụ lượt xem video với thông tin giá và số lượng minh bạch.</p>
+        <div class="card-bottom"><span class="price">Từ 3.000đ</span><span class="tag">VIEW</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="order">
+    <div class="section-head">
+      <div><h2>Tạo đơn dịch vụ</h2><p>Điền thông tin để xem chi phí dự kiến</p></div>
+      <span class="tag">ORDER CENTER</span>
+    </div>
+    <div class="order-wrap">
+      <form class="glass order-form" id="orderForm">
+        <h2>Thông tin đơn hàng</h2><p class="sub">Nhập thông tin dịch vụ bạn muốn chọn</p>
+        <label for="tiktokUrl">Link TikTok</label>
+        <input id="tiktokUrl" type="url" placeholder="https://www.tiktok.com/@tenkenh/video/..." required />
+        <div class="hint">Chỉ nhập đường dẫn công khai của hồ sơ hoặc video.</div>
+        <label for="service">Loại dịch vụ</label>
+        <select id="service">
+          <option value="follow">Tăng Follow — 20.000đ / 1.000</option>
+          <option value="like">Tăng Tim — 5.000đ / 1.000</option>
+          <option value="view">Tăng View — 3.000đ / 1.000</option>
+        </select>
+        <label for="quantity">Số lượng</label>
+        <input id="quantity" type="number" min="100" max="100000" step="100" value="1000" required />
+        <div class="hint">Số lượng minh hoạ để tính giá. Giá thực tế cần được cấu hình theo nhà cung cấp.</div>
+      </form>
+      <aside class="glass summary">
+        <h2>Tóm tắt đơn hàng</h2><p class="sub">Chi phí được cập nhật tự động</p>
+        <div class="summary-box">
+          <div class="sum-line"><span>Dịch vụ</span><strong id="sumService">Follow</strong></div>
+          <div class="sum-line"><span>Số lượng</span><strong id="sumQuantity">1.000</strong></div>
+          <div class="sum-line"><span>Đơn giá / 1.000</span><strong id="sumUnit">20.000đ</strong></div>
+          <div class="sum-line total"><span>Tổng dự kiến</span><strong id="sumTotal">20.000đ</strong></div>
+        </div>
+        <button class="btn btn-primary" type="submit" form="orderForm">✦ Tạo đơn ngay</button>
+        <p class="disclaimer">Bản giao diện demo: nút tạo đơn chỉ kiểm tra dữ liệu và hiển thị thông báo. Muốn nhận đơn thật, cần kết nối máy chủ, thanh toán và API hợp lệ.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+<footer>© 2026 GALAXY SMM · Crafted among the stars ✦</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* GALAXY CANVAS — stars + meteor streaks, no external library */
+(() => {
+  const canvas = document.getElementById('space');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let w = 0, h = 0, dpr = 1, stars = [], meteors = [], last = 0, frame = 0;
+  const mobile = () => window.innerWidth < 700;
+  const rand = (a,b) => Math.random() * (b-a) + a;
+
+  function resize() {
+    w = window.innerWidth; h = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, mobile() ? 1.25 : 1.6);
+    canvas.width = Math.floor(w*dpr); canvas.height = Math.floor(h*dpr);
+    canvas.style.width = w+'px'; canvas.style.height = h+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const starCount = mobile() ? 1500 : 3200;
+    stars = Array.from({length:starCount}, () => ({
+      x:rand(0,w), y:rand(0,h), r:rand(.35,1.55),
+      alpha:rand(.22,.95), phase:rand(0,Math.PI*2), speed:rand(.5,2.2),
+      tint:Math.random() < .12 ? (Math.random()<.5?'#9deaff':'#d4b7ff') : '#ffffff'
+    }));
+    const target = reduceMotion ? 0 : (mobile() ? 100 : 180);
+    meteors = Array.from({length:target}, () => makeMeteor(true));
+  }
+  function makeMeteor(initial=false) {
+    const angle = rand(Math.PI*.19, Math.PI*.34);
+    const speed = rand(7,17);
+    const x = initial ? rand(-w*.15,w*1.1) : rand(-w*.35,w*.95);
+    const y = initial ? rand(-h*.1,h*1.05) : rand(-h*.45,-20);
+    const colors = ['#ffffff','#83edff','#bda0ff','#ff9ce9'];
+    return {x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+      len:rand(55,190),width:rand(.65,1.8),life:initial?rand(.15,1):0,
+      max:rand(1.1,2.1),color:colors[Math.floor(Math.random()*colors.length)],
+      glow:rand(5,15)};
+  }
+  function draw(now) {
+    if (now-last < (mobile()?30:22)) { requestAnimationFrame(draw); return; }
+    const dt = Math.min((now-last)/16.67,2); last=now; frame++;
+    ctx.clearRect(0,0,w,h);
+
+    // Tiny stars with low-cost twinkle
+    for (let i=0;i<stars.length;i++) {
+      const s=stars[i];
+      const twinkle=.55+.45*Math.sin(now*.001*s.speed+s.phase);
+      ctx.globalAlpha=s.alpha*twinkle;
+      ctx.fillStyle=s.tint;
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+      if (s.r>1.15 && twinkle>.86) {
+        ctx.globalAlpha=.16*twinkle;
+        ctx.fillRect(s.x-3,s.y-.35,6,.7);
+        ctx.fillRect(s.x-.35,s.y-3,.7,6);
+      }
+    }
+
+    // Simultaneous meteor streaks
+    for (let i=0;i<meteors.length;i++) {
+      const m=meteors[i];
+      m.x+=m.vx*dt; m.y+=m.vy*dt; m.life+=.008*dt;
+      const fade=Math.min(1,m.life*3,Math.max(0,(m.max-m.life)*2));
+      const mag=Math.hypot(m.vx,m.vy), ux=m.vx/mag, uy=m.vy/mag;
+      const tailX=m.x-ux*m.len, tailY=m.y-uy*m.len;
+      const grad=ctx.createLinearGradient(m.x,m.y,tailX,tailY);
+      grad.addColorStop(0,'rgba(255,255,255,'+(fade*.95)+')');
+      grad.addColorStop(.18,m.color.replace(')',', '+(fade*.7)+')').replace('rgb','rgba'));
+      grad.addColorStop(1,'rgba(120,130,255,0)');
+      ctx.globalAlpha=fade;
+      ctx.strokeStyle=grad; ctx.lineWidth=m.width;
+      ctx.shadowBlur=m.glow; ctx.shadowColor=m.color;
+      ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.lineTo(tailX,tailY); ctx.stroke();
+      ctx.shadowBlur=0;
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(m.x,m.y,m.width*1.25,0,Math.PI*2); ctx.fill();
+      if (m.x>w+220 || m.y>h+220 || m.life>m.max) meteors[i]=makeMeteor();
+    }
+    ctx.globalAlpha=1;
+    requestAnimationFrame(draw);
+  }
+  let resizeTimer;
+  window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,120);},{passive:true});
+  resize();
+  if (!reduceMotion) requestAnimationFrame(draw);
+  else { ctx.clearRect(0,0,w,h); stars.forEach(s=>{ctx.globalAlpha=s.alpha;ctx.fillStyle=s.tint;ctx.fillRect(s.x,s.y,s.r,s.r);});ctx.globalAlpha=1; }
+})();
+
+/* Order calculator — demo pricing only */
+(() => {
+  const prices = { follow:20000, like:5000, view:3000 };
+  const names = { follow:'Follow', like:'Tim (Like)', view:'View' };
+  const service = document.getElementById('service');
+  const quantity = document.getElementById('quantity');
+  const money = n => new Intl.NumberFormat('vi-VN').format(n)+'đ';
+  function update() {
+    const key=service.value;
+    const qty=Math.max(0,Number(quantity.value)||0);
+    const total=prices[key]*qty/1000;
+    document.getElementById('sumService').textContent=names[key];
+    document.getElementById('sumQuantity').textContent=new Intl.NumberFormat('vi-VN').format(qty);
+    document.getElementById('sumUnit').textContent=money(prices[key]);
+    document.getElementById('sumTotal').textContent=money(total);
+  }
+  service.addEventListener('change',update);
+  quantity.addEventListener('input',update);
+  update();
+
+  const form=document.getElementById('orderForm');
+  const toast=document.getElementById('toast');
+  let timer;
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const link=document.getElementById('tiktokUrl').value.trim();
+    try {
+      const url=new URL(link);
+      if (!['tiktok.com','www.tiktok.com','m.tiktok.com','vm.tiktok.com'].includes(url.hostname)) throw new Error();
+    } catch {
+      toast.textContent='Vui lòng nhập đường dẫn TikTok hợp lệ.';
+      toast.classList.add('show'); clearTimeout(timer); timer=setTimeout(()=>toast.classList.remove('show'),3000);
+      return;
+    }
+    toast.textContent='Đã kiểm tra thông tin demo. Cần kết nối backend để gửi đơn thật.';
+    toast.classList.add('show'); clearTimeout(timer); timer=setTimeout(()=>toast.classList.remove('show'),3600);
+  });
+})();
+</script>
+</body>
+</html>

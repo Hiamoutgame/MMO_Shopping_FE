@@ -21,7 +21,7 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
         type="button"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className="h-8 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+        className="h-8 rounded-full border border-sky-300/20 bg-[#0b1328]/80 px-3.5 text-xs font-bold text-[#b4c2e0] transition-colors hover:bg-[#142042] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
         Trước
       </button>
@@ -31,10 +31,10 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
           type="button"
           onClick={() => onChange(p)}
           className={cn(
-            'h-8 min-w-8 rounded-full border px-2.5 text-xs font-bold transition-colors cursor-pointer',
+            'h-8 min-w-8 rounded-full border px-2.5 text-xs font-bold transition-colors cursor-pointer tabular-nums',
             p === page
-              ? 'border-emerald-600 bg-emerald-600 text-white'
-              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              ? 'border-sky-400 bg-sky-500 text-slate-950'
+              : 'border-sky-300/20 bg-[#0b1328]/80 text-[#b4c2e0] hover:bg-[#142042] hover:text-white'
           )}
         >
           {p}
@@ -44,7 +44,7 @@ export function Pagination({ page, totalPages, onChange, className }: Pagination
         type="button"
         disabled={page >= totalPages}
         onClick={() => onChange(page + 1)}
-        className="h-8 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+        className="h-8 rounded-full border border-sky-300/20 bg-[#0b1328]/80 px-3.5 text-xs font-bold text-[#b4c2e0] transition-colors hover:bg-[#142042] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
         Sau
       </button>

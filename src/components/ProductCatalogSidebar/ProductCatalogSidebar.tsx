@@ -28,13 +28,13 @@ export function ProductCatalogSidebar({
   return (
     <aside
       className={cn(
-        'w-full shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xs lg:w-64',
+        'galaxy-glass w-full shrink-0 rounded-2xl p-5 text-[#f1f5ff] lg:w-64',
         className
       )}
     >
       <div className="mb-4">
-        <h2 className="text-base font-extrabold text-slate-900">Bộ lọc sàn kênh</h2>
-        <p className="mt-0.5 text-xs text-slate-500">Tìm theo tên hoặc lọc theo danh mục</p>
+        <h2 className="text-base font-extrabold text-[#f1f5ff]">Bộ lọc sàn kênh</h2>
+        <p className="mt-0.5 text-xs text-[#9fb0d4]">Tìm theo tên hoặc lọc theo danh mục</p>
       </div>
 
       <label className="relative mb-5 block">
@@ -42,19 +42,19 @@ export function ProductCatalogSidebar({
         <MagnifyingGlass
           size={16}
           weight="regular"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#7c8eb5]"
         />
         <input
           type="search"
           value={searchValue}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Tìm theo chủ đề, từ khóa..."
-          className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white"
+          className="h-10 w-full rounded-xl border border-sky-300/20 bg-[#060b18]/80 pl-9 pr-3 text-sm text-[#f1f5ff] outline-none transition-[border-color,box-shadow] placeholder:text-[#7c8eb5] focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
         />
       </label>
 
       <div className="space-y-1">
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#7c8eb5]">
           Danh mục
         </div>
         {categories.map((category) => {
@@ -68,8 +68,8 @@ export function ProductCatalogSidebar({
               className={cn(
                 'flex h-9 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold transition-colors cursor-pointer',
                 isActive
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-sky-400/15 text-sky-300 border border-sky-400/25'
+                  : 'text-[#b4c2e0] border border-transparent hover:bg-white/5 hover:text-white'
               )}
             >
               <span>{category.label}</span>
@@ -81,7 +81,7 @@ export function ProductCatalogSidebar({
       <button
         type="button"
         onClick={onReset}
-        className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+        className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-sky-300/20 bg-[#0b1328]/80 text-xs font-bold text-[#d8e3ff] transition-colors hover:bg-[#142042] hover:text-white cursor-pointer active:scale-[0.98]"
       >
         <ArrowCounterClockwise size={14} weight="bold" />
         <span>Đặt lại bộ lọc</span>

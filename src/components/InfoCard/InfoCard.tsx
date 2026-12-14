@@ -19,24 +19,24 @@ export function InfoCard({
   return (
     <div
       className={cn(
-        'flex items-start gap-4 p-5 rounded-2xl bg-white border border-slate-200 shadow-xs',
+        'galaxy-glass flex items-start gap-4 p-5 rounded-2xl',
         className
       )}
       {...props}
     >
       {icon && (
-        <div className="w-11 h-11 shrink-0 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700">
+        <div className="w-11 h-11 shrink-0 rounded-xl bg-sky-400/15 border border-sky-300/25 flex items-center justify-center text-sky-300">
           {icon}
         </div>
       )}
       <div className="flex flex-col gap-1">
         {label && (
-          <span className="font-mono text-[11px] font-bold tracking-wider uppercase text-emerald-700">
+          <span className="font-mono text-[11px] font-bold tracking-wider uppercase text-sky-300">
             {label}
           </span>
         )}
-        <h4 className="text-base font-bold text-slate-900">{title}</h4>
-        {desc && <p className="text-sm text-slate-600 leading-relaxed">{desc}</p>}
+        <h4 className="text-base font-bold text-[#f1f5ff]">{title}</h4>
+        {desc && <p className="text-sm text-[#b4c2e0] leading-relaxed">{desc}</p>}
       </div>
     </div>
   );

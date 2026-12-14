@@ -71,17 +71,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="w-full rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-sm flex flex-col gap-6">
+    <div className="galaxy-glass w-full rounded-2xl p-7 sm:p-8 flex flex-col gap-6">
       <div className="flex flex-col gap-1 text-center">
-        <h1 className="text-2xl font-extrabold text-slate-900">Đăng ký tài khoản</h1>
-        <p className="text-sm text-slate-600">
+        <h1 className="text-2xl font-extrabold text-[#f1f5ff]">Đăng ký tài khoản</h1>
+        <p className="text-sm text-[#b4c2e0]">
           Tạo tài khoản để mua kênh TikTok và đặt đơn buff tương tác
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
             Họ và tên
           </label>
           <Input
@@ -89,11 +89,11 @@ export default function RegisterPage() {
             value={formData.displayName}
             onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
           />
-          {errors.displayName && <span className="text-xs font-medium text-rose-600">{errors.displayName}</span>}
+          {errors.displayName && <span className="text-xs font-medium text-rose-300">{errors.displayName}</span>}
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
             Email
           </label>
           <Input
@@ -102,11 +102,11 @@ export default function RegisterPage() {
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           />
-          {errors.email && <span className="text-xs font-medium text-rose-600">{errors.email}</span>}
+          {errors.email && <span className="text-xs font-medium text-rose-300">{errors.email}</span>}
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
             Mật khẩu
           </label>
           <Input
@@ -115,11 +115,11 @@ export default function RegisterPage() {
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
           />
-          {errors.password && <span className="text-xs font-medium text-rose-600">{errors.password}</span>}
+          {errors.password && <span className="text-xs font-medium text-rose-300">{errors.password}</span>}
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+          <label className="text-xs font-bold text-[#9fb0d4] uppercase tracking-wider">
             Xác nhận mật khẩu
           </label>
           <Input
@@ -129,7 +129,7 @@ export default function RegisterPage() {
             onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
           />
           {errors.confirmPassword && (
-            <span className="text-xs font-medium text-rose-600">{errors.confirmPassword}</span>
+            <span className="text-xs font-medium text-rose-300">{errors.confirmPassword}</span>
           )}
         </div>
 
@@ -138,9 +138,9 @@ export default function RegisterPage() {
         </Button>
       </form>
 
-      <div className="text-center text-xs text-slate-600 pt-4 border-t border-slate-100">
+      <div className="text-center text-xs text-[#b4c2e0] pt-4 border-t border-sky-300/15">
         Đã có tài khoản?{' '}
-        <Link to={APP_CONSTANTS.ROUTES.LOGIN} className="text-emerald-700 font-bold hover:underline">
+        <Link to={APP_CONSTANTS.ROUTES.LOGIN} className="text-sky-300 font-bold hover:underline">
           Đăng nhập ngay
         </Link>
       </div>

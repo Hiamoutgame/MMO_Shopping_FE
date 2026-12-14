@@ -13,11 +13,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       primary:
-        'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20',
+        'bg-gradient-to-r from-[#0ea5e9] to-[#2563eb] text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] hover:brightness-110 hover:shadow-[0_0_26px_rgba(56,189,248,0.45)]',
       secondary:
-        'bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 hover:border-slate-300 shadow-xs',
+        'bg-[#0c142b]/80 border border-sky-300/20 text-[#e2ecff] hover:bg-[#142042] hover:border-sky-300/40',
       ghost:
-        'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100',
+        'bg-transparent text-[#b4c2e0] hover:text-white hover:bg-white/10',
     };
 
     const sizeStyles = {
