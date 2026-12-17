@@ -1,3 +1,5 @@
+export * from './AccountBadge/AccountBadge';
+export * from './ProductGallery/ProductGallery';
 export * from './Button/Button';
 export * from './Chip/Chip';
 export * from './ProductCard/ProductCard';
@@ -30,3 +32,5 @@ export * from './CopyableField/CopyableField';
 export * from './PaymentMethodBadge/PaymentMethodBadge';
 export * from './CheckoutMethodModal/CheckoutMethodModal';
 export * from './OrderAccountCard/OrderAccountCard';
+export * from './ShortId/ShortId';
+export * from './InventoryBulkImportModal/InventoryBulkImportModal';

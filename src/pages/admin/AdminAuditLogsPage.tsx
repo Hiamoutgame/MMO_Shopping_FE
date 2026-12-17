@@ -7,6 +7,7 @@ import { Pagination } from '../../components/Pagination/Pagination';
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
 import { AdminField } from '../../components/AdminForm/AdminForm';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
@@ -120,10 +121,10 @@ export default function AdminAuditLogsPage() {
         </div>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : logs.length === 0 ? (
         <AdminEmpty title="Chưa có nhật ký quản trị" />
       ) : (
@@ -147,10 +148,12 @@ export default function AdminAuditLogsPage() {
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">
                     <span className="font-mono text-[11px]">{log.entityType}</span>
-                    <div className="font-mono text-[10px] text-[#566079]">{log.entityId}</div>
+                    <div className="text-[10px] text-[#566079]">
+                      <ShortId value={log.entityId} />
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">
-                    {log.actor?.email || log.actor?.name || '-'}
+                    {log.actor?.email || log.actor?.name || (log.actor?.id ? <ShortId value={log.actor.id} /> : '-')}
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">
                     {log.ipAddress || '-'}

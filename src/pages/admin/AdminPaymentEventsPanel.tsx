@@ -13,6 +13,7 @@ import { AdminModal } from '../../components/AdminModal/AdminModal';
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
 import { Pagination } from '../../components/Pagination/Pagination';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge/StatusBadge';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
@@ -68,6 +69,7 @@ export function AdminPaymentEventsPanel() {
   const [resolveError, setResolveError] = useState('');
   const [resolving, setResolving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [sinceHours, setSinceHours] = useState('24');
   const [syncResult, setSyncResult] = useState<SepaySyncResult | null>(null);
 
@@ -146,13 +148,14 @@ export function AdminPaymentEventsPanel() {
   const sync = async () => {
     setSyncing(true);
     setSyncResult(null);
+    setSyncError(null);
     const hours = Number(sinceHours) || 24;
     try {
       setSyncResult(await adminFinanceApi.syncSepay(hours));
       beginRequest();
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể đồng bộ từ SePay.'));
+      setSyncError(getAdminErrorMessage(err, 'Không thể đồng bộ từ SePay.'));
     } finally {
       setSyncing(false);
     }
@@ -232,10 +235,16 @@ export function AdminPaymentEventsPanel() {
         </p>
       )}
 
-      {error && <AdminError message={error} onRetry={reload} />}
+      {syncError && (
+        <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200">
+          {syncError}
+        </p>
+      )}
 
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : events.length === 0 ? (
         <AdminEmpty title="Không có giao dịch ngân hàng" />
       ) : (
@@ -259,8 +268,8 @@ export function AdminPaymentEventsPanel() {
                   <td className="px-4 py-3 text-[#94A3B8]">
                     {event.transactionDate ?? formatDateTime(event.createdAt)}
                   </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-[#94A3B8]">
-                    {event.providerEventId}
+                  <td className="px-4 py-3 text-[12px] text-[#94A3B8]">
+                    <ShortId value={event.providerEventId} />
                     <span className="ml-1 text-[10px] text-[#566079]">{event.source}</span>
                   </td>
                   <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">{event.paymentCode ?? '—'}</td>
@@ -311,11 +320,11 @@ export function AdminPaymentEventsPanel() {
                 { label: 'Số tiền', value: formatCurrency(selected.amount) },
                 { label: 'Mã nạp', value: selected.paymentCode },
                 { label: 'Nội dung CK', value: selected.content },
-                { label: 'Mã SePay', value: selected.providerEventId },
-                { label: 'Mã tham chiếu NH', value: selected.referenceCode },
+                { label: 'Mã SePay', value: <ShortId value={selected.providerEventId} /> },
+                { label: 'Mã tham chiếu NH', value: <ShortId value={selected.referenceCode} /> },
                 { label: 'TK nhận', value: selected.accountNumber },
-                { label: 'Mã giao dịch thanh toán', value: selected.paymentTransactionId },
-                { label: 'Mã biến động ví', value: selected.walletTransactionId },
+                { label: 'Mã giao dịch thanh toán', value: <ShortId value={selected.paymentTransactionId} /> },
+                { label: 'Mã biến động ví', value: <ShortId value={selected.walletTransactionId} /> },
                 { label: 'Số lần nhận', value: selected.deliveryCount },
                 { label: 'Ghi chú Admin', value: selected.note },
                 { label: 'Xử lý lúc', value: selected.processedAt ? formatDateTime(selected.processedAt) : null },

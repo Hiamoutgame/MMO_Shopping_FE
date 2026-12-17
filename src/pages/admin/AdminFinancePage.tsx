@@ -22,6 +22,7 @@ import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminStat
 import { AdminModal } from '../../components/AdminModal/AdminModal';
 import { AdminDetailGrid, AdminField, AdminSelectField } from '../../components/AdminForm/AdminForm';
 import { Button } from '../../components/Button/Button';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 import { AdminPaymentEventsPanel } from './AdminPaymentEventsPanel';
 import { AdminReconciliationPanel } from './AdminReconciliationPanel';
@@ -51,6 +52,7 @@ export default function AdminFinancePage() {
   const { loading, setLoading, error, setError, reloadKey, beginRequest, reload } =
     useAdminRequestState();
   const [selectedPayment, setSelectedPayment] = useState<AdminPaymentTransactionDto | null>(null);
+  const [paymentDetailError, setPaymentDetailError] = useState<string | null>(null);
 
   // Tự cộng ví admin
   const [creditOpen, setCreditOpen] = useState(false);
@@ -149,11 +151,12 @@ export default function AdminFinancePage() {
 
   const openPayment = async (payment: AdminPaymentTransactionDto) => {
     setSelectedPayment(payment);
+    setPaymentDetailError(null);
     try {
       const res = await adminFinanceApi.paymentTransaction(payment.id);
       setSelectedPayment(res.paymentTransaction);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết giao dịch nạp.'));
+      setPaymentDetailError(getAdminErrorMessage(err, 'Không thể tải chi tiết giao dịch nạp.'));
     }
   };
 
@@ -235,10 +238,10 @@ export default function AdminFinancePage() {
             </div>
           </section>
 
-          {error && <AdminError message={error} onRetry={reload} />}
-
           {loading ? (
             <AdminLoading />
+          ) : error ? (
+            <AdminError message={error} onRetry={reload} />
           ) : tab === 'payments' ? (
             payments.length === 0 ? (
               <AdminEmpty title="Chưa có giao dịch nạp" />
@@ -259,11 +262,11 @@ export default function AdminFinancePage() {
                   <tbody className="divide-y divide-white/5">
                     {payments.map((payment) => (
                       <tr key={payment.id} className="hover:bg-white/[0.02]">
-                        <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">
-                          {payment.merchantReference}
+                        <td className="px-4 py-3 text-[12px] text-[#DCE4F8]">
+                          <ShortId value={payment.merchantReference} />
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">
-                          {payment.accountId}
+                        <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                          <ShortId value={payment.accountId} />
                         </td>
                         <td className="px-4 py-3 text-[#94A3B8]">
                           {labelOf(PAYMENT_TRANSACTION_TYPE_LABELS, payment.type)}
@@ -312,7 +315,9 @@ export default function AdminFinancePage() {
                 <tbody className="divide-y divide-white/5">
                   {ledgers.map((ledger) => (
                     <tr key={ledger.id} className="hover:bg-white/[0.02]">
-                      <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">{ledger.walletId}</td>
+                      <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                        <ShortId value={ledger.walletId} />
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge
                           tone={ledger.type === 'CREDIT' ? 'green' : 'red'}
@@ -344,30 +349,40 @@ export default function AdminFinancePage() {
       <AdminModal
         open={selectedPayment !== null}
         title="Chi tiết giao dịch thanh toán"
-        onClose={() => setSelectedPayment(null)}
+        onClose={() => {
+          setSelectedPayment(null);
+          setPaymentDetailError(null);
+        }}
       >
         {selectedPayment && (
-          <AdminDetailGrid
-            items={[
-              { label: 'ID', value: selectedPayment.id },
-              { label: 'ID tài khoản', value: selectedPayment.accountId },
-              { label: 'Cổng thanh toán', value: selectedPayment.provider },
-              { label: 'Mã tham chiếu', value: selectedPayment.merchantReference },
-              { label: 'Mã giao dịch đối tác', value: selectedPayment.providerTransactionId },
-              { label: 'Loại', value: labelOf(PAYMENT_TRANSACTION_TYPE_LABELS, selectedPayment.type) },
-              { label: 'Số tiền', value: formatCurrency(selectedPayment.amount, selectedPayment.currency) },
-              { label: 'Trạng thái', value: labelOf(DEPOSIT_STATUS_LABELS, selectedPayment.status) },
-              {
-                label: 'Hoàn tất lúc',
-                value: selectedPayment.completedAt ? formatDateTime(selectedPayment.completedAt) : null,
-              },
-              { label: 'Ngày tạo', value: formatDateTime(selectedPayment.createdAt) },
-              {
-                label: 'Dữ liệu bổ sung',
-                value: selectedPayment.metadata ? JSON.stringify(selectedPayment.metadata, null, 2) : null,
-              },
-            ]}
-          />
+          <div className="flex flex-col gap-3">
+            {paymentDetailError && (
+              <p role="alert" className="text-[13px] font-semibold text-[#FF5C5C]">
+                {paymentDetailError}
+              </p>
+            )}
+            <AdminDetailGrid
+              items={[
+                { label: 'ID', value: <ShortId value={selectedPayment.id} /> },
+                { label: 'ID tài khoản', value: <ShortId value={selectedPayment.accountId} /> },
+                { label: 'Cổng thanh toán', value: selectedPayment.provider },
+                { label: 'Mã tham chiếu', value: <ShortId value={selectedPayment.merchantReference} /> },
+                { label: 'Mã giao dịch đối tác', value: <ShortId value={selectedPayment.providerTransactionId} /> },
+                { label: 'Loại', value: labelOf(PAYMENT_TRANSACTION_TYPE_LABELS, selectedPayment.type) },
+                { label: 'Số tiền', value: formatCurrency(selectedPayment.amount, selectedPayment.currency) },
+                { label: 'Trạng thái', value: labelOf(DEPOSIT_STATUS_LABELS, selectedPayment.status) },
+                {
+                  label: 'Hoàn tất lúc',
+                  value: selectedPayment.completedAt ? formatDateTime(selectedPayment.completedAt) : null,
+                },
+                { label: 'Ngày tạo', value: formatDateTime(selectedPayment.createdAt) },
+                {
+                  label: 'Dữ liệu bổ sung',
+                  value: selectedPayment.metadata ? JSON.stringify(selectedPayment.metadata, null, 2) : null,
+                },
+              ]}
+            />
+          </div>
         )}
       </AdminModal>
 

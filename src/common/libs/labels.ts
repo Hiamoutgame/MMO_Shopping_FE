@@ -11,8 +11,6 @@ import type {
   PaymentStatus,
   PaymentTransactionStatus,
   ProductStatus,
-  SeasonStatus,
-  TestCampaignStatus,
   TicketStatus,
   VariantStatus,
   WalletTransactionType,
@@ -126,15 +124,6 @@ export const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
   FIXED_AMOUNT: 'Giảm số tiền cố định',
 };
 
-export const SEASON_STATUS_LABELS: Record<SeasonStatus, string> = {
-  DRAFT: 'Bản nháp',
-  UPCOMING: 'Sắp diễn ra',
-  ACTIVE: 'Đang diễn ra',
-  PAUSED: 'Tạm dừng',
-  ENDED: 'Đã kết thúc',
-  ARCHIVED: 'Đã lưu trữ',
-};
-
 export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
   DRAFT: 'Bản nháp',
   UPCOMING: 'Sắp diễn ra',
@@ -194,14 +183,6 @@ export const INTEGRATION_AUTH_TYPE_LABELS: Record<IntegrationAuthType, string> =
   API_KEY: 'API key',
   BEARER_TOKEN: 'Bearer token',
   HMAC: 'Chữ ký HMAC',
-};
-
-export const TEST_CAMPAIGN_STATUS_LABELS: Record<TestCampaignStatus, string> = {
-  TESTING: 'Đang thử',
-  SUCCESS: 'Thành công',
-  FAILED: 'Thất bại',
-  CONTINUE: 'Tiếp tục thử',
-  SCALE: 'Mở rộng',
 };
 
 export const CASHBACK_STATUS_LABELS: Record<string, string> = {

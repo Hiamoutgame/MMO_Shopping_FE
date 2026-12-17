@@ -22,6 +22,20 @@ export interface ProductVariantDto {
   availableQuantity: number;
 }
 
+export interface ProductPublicMetadataDto {
+  followerCount?: number;
+  followingCount?: number;
+  videoCount?: number;
+  likeCount?: number;
+  averageLikes?: number;
+  averageViews?: number;
+  engagementRate?: number;
+  niche?: string;
+  verifiedBadge?: boolean;
+  maskedUsername?: string;
+  accountAge?: string;
+}
+
 export interface ProductListItemDto {
   id: string;
   name: string;
@@ -32,6 +46,13 @@ export interface ProductListItemDto {
   totalAvailable: number;
   categories: CategoryDto[];
   variants: ProductVariantDto[];
+  tags?: string[];
+  availabilityStatus?: 'AVAILABLE' | 'RESERVED' | 'SOLD';
+  maskedUsername?: string;
+  verifiedBadge?: boolean;
+  followerCount?: number;
+  likeCount?: number;
+  publicMetadata?: ProductPublicMetadataDto | null;
 }
 
 export interface ProductDetailDto {

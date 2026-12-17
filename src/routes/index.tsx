@@ -1,5 +1,13 @@
 import { Suspense } from 'react';
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  matchPath,
+  useLocation,
+} from 'react-router-dom';
 import { APP_CONSTANTS } from '../common/const/app';
 import { MainLayout, AuthLayout, AdminLayout } from '../layouts';
 import { RequireAuth } from '../components/RequireAuth/RequireAuth';
@@ -19,6 +27,7 @@ import {
   TicketDetailPage,
   FavoritesPage,
   AccountPage,
+  PartnerApiPage,
   WalletPage,
   PolicyPage,
   ContactPage,
@@ -27,7 +36,6 @@ import {
   NotFoundPage,
   AdminDashboardPage,
   AdminAccountsPage,
-  AdminCatalogPage,
   AdminInventoryPage,
   AdminOrdersPage,
   AdminClaimsPage,
@@ -35,11 +43,8 @@ import {
   AdminActivityLogsPage,
   AdminIntegrationsPage,
   AdminVouchersPage,
-  AdminSeasonsPage,
-  AdminPackagesPage,
   AdminPurchasePage,
   AdminProfitPage,
-  AdminTestCampaignsPage,
   AdminFinancePage,
   AdminAuditLogsPage,
   CashbackCenterPage,
@@ -51,14 +56,80 @@ import {
   AdminChungSucPage,
 } from './lazyComponents';
 
-function LoadingFallback() {
+const ROUTE_PAGE_TITLES: ReadonlyArray<{ pattern: string; title: string }> = [
+  { pattern: APP_CONSTANTS.ROUTES.HOME, title: 'TRANG CHỦ' },
+  { pattern: APP_CONSTANTS.ROUTES.PRODUCTS, title: 'SÀN KÊNH TIKTOK' },
+  { pattern: APP_CONSTANTS.ROUTES.PRODUCT_DETAIL, title: 'CHI TIẾT KÊNH' },
+  { pattern: APP_CONSTANTS.ROUTES.BUFF, title: 'BUFF TƯƠNG TÁC' },
+  { pattern: APP_CONSTANTS.ROUTES.CART, title: 'GIỎ HÀNG' },
+  { pattern: APP_CONSTANTS.ROUTES.ORDER_PAYMENT, title: 'THANH TOÁN QR' },
+  { pattern: APP_CONSTANTS.ROUTES.ORDER_DETAIL, title: 'ĐƠN HÀNG' },
+  { pattern: APP_CONSTANTS.ROUTES.ORDERS, title: 'ĐƠN HÀNG' },
+  { pattern: APP_CONSTANTS.ROUTES.WARRANTY_NEW, title: 'KHIẾU NẠI / BẢO HÀNH' },
+  { pattern: APP_CONSTANTS.ROUTES.WARRANTY_DETAIL, title: 'KHIẾU NẠI / BẢO HÀNH' },
+  { pattern: APP_CONSTANTS.ROUTES.WARRANTIES, title: 'KHIẾU NẠI / BẢO HÀNH' },
+  { pattern: APP_CONSTANTS.ROUTES.WALLET, title: 'VÍ CỦA TÔI' },
+  { pattern: APP_CONSTANTS.ROUTES.TICKET_DETAIL, title: 'CHI TIẾT HỖ TRỢ' },
+  { pattern: APP_CONSTANTS.ROUTES.TICKETS, title: 'YÊU CẦU HỖ TRỢ' },
+  { pattern: APP_CONSTANTS.ROUTES.FAVORITES, title: 'SẢN PHẨM ĐÃ THÍCH' },
+  { pattern: APP_CONSTANTS.ROUTES.PARTNER_API, title: 'TÍCH HỢP PARTNER API' },
+  { pattern: APP_CONSTANTS.ROUTES.ACCOUNT, title: 'TÀI KHOẢN CỦA TÔI' },
+  { pattern: APP_CONSTANTS.ROUTES.POLICY, title: 'CHÍNH SÁCH' },
+  { pattern: APP_CONSTANTS.ROUTES.CONTACT, title: 'LIÊN HỆ' },
+  { pattern: `${APP_CONSTANTS.ROUTES.CASHBACK}/*`, title: 'HOÀN PHÍ' },
+  { pattern: APP_CONSTANTS.ROUTES.CASHBACK, title: 'HOÀN PHÍ' },
+];
+
+function resolveMainPageTitle(pathname: string): string {
+  for (const entry of ROUTE_PAGE_TITLES) {
+    if (matchPath(entry.pattern, pathname)) {
+      return entry.title;
+    }
+  }
+  return '404';
+}
+
+function PageLoadingFallback() {
   return (
-    <div className="flex items-center justify-center min-h-[100dvh] bg-[#050711] text-[#b4c2e0] font-sans">
+    <div className="flex flex-1 items-center justify-center min-h-[50dvh] text-[#b4c2e0] font-sans">
       <div className="text-center">
         <div className="w-9 h-9 border-4 border-sky-400/20 border-t-sky-400 rounded-full animate-spin mx-auto mb-3" />
         <p className="text-sm font-medium">Đang tải dữ liệu...</p>
       </div>
     </div>
+  );
+}
+
+function MainLayoutOutlet() {
+  const { pathname } = useLocation();
+  return (
+    <MainLayout pageTitle={resolveMainPageTitle(pathname)}>
+      <Suspense fallback={<PageLoadingFallback />}>
+        <Outlet />
+      </Suspense>
+    </MainLayout>
+  );
+}
+
+function AuthLayoutOutlet() {
+  return (
+    <AuthLayout>
+      <Suspense fallback={<PageLoadingFallback />}>
+        <Outlet />
+      </Suspense>
+    </AuthLayout>
+  );
+}
+
+function AdminLayoutOutlet() {
+  return (
+    <RequireAdmin>
+      <AdminLayout>
+        <Suspense fallback={<PageLoadingFallback />}>
+          <Outlet />
+        </Suspense>
+      </AdminLayout>
+    </RequireAdmin>
   );
 }
 
@@ -71,30 +142,31 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <SessionRestoreBridge />
-      <Suspense fallback={<LoadingFallback />}>
-        <Routes>
-          {/* Main Layout Routes */}
-          <Route path={APP_CONSTANTS.ROUTES.HOME} element={<MainLayout pageTitle="TRANG CHỦ"><HomePage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.PRODUCTS} element={<MainLayout pageTitle="SÀN KÊNH TIKTOK"><ProductsPage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.PRODUCT_DETAIL} element={<MainLayout pageTitle="CHI TIẾT KÊNH"><ProductDetailPage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.BUFF} element={<MainLayout pageTitle="BUFF TƯƠNG TÁC"><BuffPage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.CART} element={<MainLayout pageTitle="GIỎ HÀNG"><RequireAuth><CartPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.ORDERS} element={<MainLayout pageTitle="ĐƠN HÀNG"><RequireAuth><OrdersPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.ORDER_DETAIL} element={<MainLayout pageTitle="ĐƠN HÀNG"><RequireAuth><OrdersPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.ORDER_PAYMENT} element={<MainLayout pageTitle="THANH TOÁN QR"><RequireAuth><OrderQrPaymentPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.WARRANTY_NEW} element={<MainLayout pageTitle="KHIẾU NẠI / BẢO HÀNH"><RequireAuth><WarrantyCreatePage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.WARRANTIES} element={<MainLayout pageTitle="KHIẾU NẠI / BẢO HÀNH"><RequireAuth><WarrantyListPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.WARRANTY_DETAIL} element={<MainLayout pageTitle="KHIẾU NẠI / BẢO HÀNH"><RequireAuth><WarrantyListPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.WALLET} element={<MainLayout pageTitle="VÍ CỦA TÔI"><RequireAuth><WalletPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.TICKETS} element={<MainLayout pageTitle="YÊU CẦU HỖ TRỢ"><RequireAuth><TicketsPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.TICKET_DETAIL} element={<MainLayout pageTitle="CHI TIẾT HỖ TRỢ"><RequireAuth><TicketDetailPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.FAVORITES} element={<MainLayout pageTitle="SẢN PHẨM ĐÃ THÍCH"><RequireAuth><FavoritesPage /></RequireAuth></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.ACCOUNT} element={<MainLayout pageTitle="TÀI KHOẢN CỦA TÔI"><RequireAuth><AccountPage /></RequireAuth></MainLayout>} />
+      <Routes>
+        {/* Main Layout Routes (persistent canvas, header, and footer across navigation) */}
+        <Route element={<MainLayoutOutlet />}>
+          <Route path={APP_CONSTANTS.ROUTES.HOME} element={<HomePage />} />
+          <Route path={APP_CONSTANTS.ROUTES.PRODUCTS} element={<ProductsPage />} />
+          <Route path={APP_CONSTANTS.ROUTES.PRODUCT_DETAIL} element={<ProductDetailPage />} />
+          <Route path={APP_CONSTANTS.ROUTES.BUFF} element={<BuffPage />} />
+          <Route path={APP_CONSTANTS.ROUTES.CART} element={<RequireAuth><CartPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.ORDERS} element={<RequireAuth><OrdersPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.ORDER_DETAIL} element={<RequireAuth><OrdersPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.ORDER_PAYMENT} element={<RequireAuth><OrderQrPaymentPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.WARRANTY_NEW} element={<RequireAuth><WarrantyCreatePage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.WARRANTIES} element={<RequireAuth><WarrantyListPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.WARRANTY_DETAIL} element={<RequireAuth><WarrantyListPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.WALLET} element={<RequireAuth><WalletPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.TICKETS} element={<RequireAuth><TicketsPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.TICKET_DETAIL} element={<RequireAuth><TicketDetailPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.FAVORITES} element={<RequireAuth><FavoritesPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.ACCOUNT} element={<RequireAuth><AccountPage /></RequireAuth>} />
+          <Route path={APP_CONSTANTS.ROUTES.PARTNER_API} element={<RequireAuth><PartnerApiPage /></RequireAuth>} />
           <Route path={APP_CONSTANTS.ROUTES.SUPPORT} element={<Navigate to={APP_CONSTANTS.ROUTES.CONTACT} replace />} />
-          <Route path={APP_CONSTANTS.ROUTES.POLICY} element={<MainLayout pageTitle="CHÍNH SÁCH"><PolicyPage /></MainLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.CONTACT} element={<MainLayout pageTitle="LIÊN HỆ"><ContactPage /></MainLayout>} />
+          <Route path={APP_CONSTANTS.ROUTES.POLICY} element={<PolicyPage />} />
+          <Route path={APP_CONSTANTS.ROUTES.CONTACT} element={<ContactPage />} />
           <Route path="/chung-suc/*" element={<Navigate to={APP_CONSTANTS.ROUTES.BUFF} replace />} />
-          <Route path={APP_CONSTANTS.ROUTES.CASHBACK} element={<MainLayout pageTitle="HOÀN PHÍ"><RequireAuth><CashbackCenterPage /></RequireAuth></MainLayout>}>
+          <Route path={APP_CONSTANTS.ROUTES.CASHBACK} element={<RequireAuth><CashbackCenterPage /></RequireAuth>}>
             <Route index element={<CashbackLinkPage />} />
             <Route path="wallet" element={<CashbackWalletPage />} />
             <Route path="orders" element={<CashbackOrdersPage />} />
@@ -102,36 +174,35 @@ export function AppRouter() {
             <Route path="withdrawals" element={<CashbackWithdrawalsPage />} />
             <Route path="referrals" element={<CashbackReferralsPage />} />
           </Route>
-          
-          {/* Auth Layout Routes */}
-          <Route path={APP_CONSTANTS.ROUTES.LOGIN} element={<AuthLayout><LoginPage /></AuthLayout>} />
-          <Route path={APP_CONSTANTS.ROUTES.REGISTER} element={<AuthLayout><RegisterPage /></AuthLayout>} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
-          {/* Admin Layout Routes */}
-          <Route path="/admin" element={<RequireAdmin><AdminLayout><AdminDashboardPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/accounts" element={<RequireAdmin><AdminLayout><AdminAccountsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/catalog" element={<RequireAdmin><AdminLayout><AdminCatalogPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/inventory" element={<RequireAdmin><AdminLayout><AdminInventoryPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/orders" element={<RequireAdmin><AdminLayout><AdminOrdersPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/claims" element={<RequireAdmin><AdminLayout><AdminClaimsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/tickets" element={<RequireAdmin><AdminLayout><AdminTicketsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/activity-logs" element={<RequireAdmin><AdminLayout><AdminActivityLogsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/integrations" element={<RequireAdmin><AdminLayout><AdminIntegrationsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/vouchers" element={<RequireAdmin><AdminLayout><AdminVouchersPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/seasons" element={<RequireAdmin><AdminLayout><AdminSeasonsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/packages" element={<RequireAdmin><AdminLayout><AdminPackagesPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/purchase" element={<RequireAdmin><AdminLayout><AdminPurchasePage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/profit" element={<RequireAdmin><AdminLayout><AdminProfitPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/test-campaigns" element={<RequireAdmin><AdminLayout><AdminTestCampaignsPage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/buff" element={<RequireAdmin><AdminLayout><AdminChungSucPage /></AdminLayout></RequireAdmin>} />
+        {/* Auth Layout Routes */}
+        <Route element={<AuthLayoutOutlet />}>
+          <Route path={APP_CONSTANTS.ROUTES.LOGIN} element={<LoginPage />} />
+          <Route path={APP_CONSTANTS.ROUTES.REGISTER} element={<RegisterPage />} />
+        </Route>
+
+        {/* Admin Layout Routes */}
+        <Route element={<AdminLayoutOutlet />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/accounts" element={<AdminAccountsPage />} />
+          <Route path="/admin/catalog" element={<Navigate to="/admin/inventory" replace />} />
+          <Route path="/admin/inventory" element={<AdminInventoryPage />} />
+          <Route path="/admin/orders" element={<AdminOrdersPage />} />
+          <Route path="/admin/claims" element={<AdminClaimsPage />} />
+          <Route path="/admin/tickets" element={<AdminTicketsPage />} />
+          <Route path="/admin/activity-logs" element={<AdminActivityLogsPage />} />
+          <Route path="/admin/integrations" element={<AdminIntegrationsPage />} />
+          <Route path="/admin/vouchers" element={<AdminVouchersPage />} />
+          <Route path="/admin/purchase" element={<AdminPurchasePage />} />
+          <Route path="/admin/profit" element={<AdminProfitPage />} />
+          <Route path="/admin/buff" element={<AdminChungSucPage />} />
           <Route path="/admin/chung-suc" element={<Navigate to="/admin/buff" replace />} />
-          <Route path="/admin/finance" element={<RequireAdmin><AdminLayout><AdminFinancePage /></AdminLayout></RequireAdmin>} />
-          <Route path="/admin/audit-logs" element={<RequireAdmin><AdminLayout><AdminAuditLogsPage /></AdminLayout></RequireAdmin>} />
-
-          {/* Fallback */}
-          <Route path="*" element={<MainLayout pageTitle="404"><NotFoundPage /></MainLayout>} />
-        </Routes>
-      </Suspense>
+          <Route path="/admin/finance" element={<AdminFinancePage />} />
+          <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+        </Route>
+      </Routes>
     </BrowserRouter>
   );
 }

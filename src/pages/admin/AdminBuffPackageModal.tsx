@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { adminChungSucApi } from "../../common/apis/chungSucApi";
 import type {
   AdminCampaignDto,
+  BuffPricingSettings,
   BuffType,
   ProviderServiceDto,
 } from "../../common/models/chungSuc";
 import { getAdminErrorMessage } from "../../common/libs/adminForm";
 import {
   BUFF_TYPE_LABELS,
+  estimateSellPrice,
   platformLabel,
 } from "../../common/libs/chungSucRequest";
 import { cn } from "../../common/libs/cn";
@@ -43,11 +45,17 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 
 interface Props {
   campaign: AdminCampaignDto | null;
+  pricing: BuffPricingSettings | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
+export function AdminBuffPackageModal({
+  campaign,
+  pricing,
+  onClose,
+  onSaved,
+}: Props) {
   const [services, setServices] = useState<ProviderServiceDto[] | null>(null);
   const [servicesError, setServicesError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +70,6 @@ export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
     campaign?.buffType ?? "VIEW",
   );
   const [name, setName] = useState(campaign?.name ?? "");
-  const [price, setPrice] = useState(campaign?.pricePerThousand ?? "");
   const [maxPerOrder, setMaxPerOrder] = useState(
     campaign ? String(campaign.maxQuantityPerOrder) : "",
   );
@@ -137,8 +144,6 @@ export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
   const validate = (): string => {
     if (!serviceId) return "Vui lòng chọn một dịch vụ trong danh sách.";
     if (!name.trim()) return "Vui lòng nhập tên gói buff.";
-    if (!/^[1-9]\d{0,11}$/.test(price))
-      return "Giá bán phải là số tiền nguyên lớn hơn 0.";
     const max = Number(maxPerOrder);
     if (!Number.isInteger(max) || max < 1)
       return "Số lượng tối đa phải là số nguyên lớn hơn 0.";
@@ -159,7 +164,6 @@ export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
       description: description.trim(),
       buffType,
       platform,
-      pricePerThousand: price,
     };
     setSaving(true);
     try {
@@ -297,8 +301,10 @@ export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
                       {item.name}
                     </span>
                     <span className="block text-[12px] text-[#94A3B8]">
-                      Mã {item.serviceId} · Giá nhập {item.rate} USD · Từ{" "}
-                      {numberFormat.format(item.min)} đến{" "}
+                      Mã {item.serviceId} · Giá nhập {item.rate} USD
+                      {pricing &&
+                        ` · Bán ${formatCurrency(estimateSellPrice(item.rate, pricing))}`}{" "}
+                      · Từ {numberFormat.format(item.min)} đến{" "}
                       {numberFormat.format(item.max)}
                     </span>
                   </span>
@@ -332,16 +338,21 @@ export function AdminBuffPackageModal({ campaign, onClose, onSaved }: Props) {
           }))}
         />
         <div>
-          <AdminField
-            label="Giá bán cho 1.000 lượt (VND)"
-            inputMode="numeric"
-            placeholder="Ví dụ: 15000"
-            value={price}
-            onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-          />
-          {price && (
-            <p className="mt-1.5 text-[12px] text-[#94A3B8]">
-              Khách trả {formatCurrency(price)} cho 1.000 lượt.
+          <p className="font-mono text-[10px] font-extrabold uppercase tracking-[1.3px] text-[#566079]">
+            Giá bán cho 1.000 lượt
+          </p>
+          <p className="mt-2 text-[14px] font-bold text-white">
+            {selected && pricing
+              ? formatCurrency(estimateSellPrice(selected.rate, pricing))
+              : campaign?.pricePerThousand
+                ? formatCurrency(campaign.pricePerThousand)
+                : "Chọn dịch vụ để xem giá"}
+          </p>
+          {selected && pricing && (
+            <p className="mt-1 text-[12px] text-[#94A3B8]">
+              {selected.rate} USD × {numberFormat.format(pricing.usdToVnd)} × (1
+              + {pricing.commissionPercent}%). Đổi hoa hồng ở khung Cách tính
+              giá bán.
             </p>
           )}
         </div>

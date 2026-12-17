@@ -8,6 +8,7 @@ import { AdminClaimResolveModal } from '../../components/AdminClaimResolveModal/
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
 import { Pagination } from '../../components/Pagination/Pagination';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge/StatusBadge';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
@@ -147,10 +148,10 @@ export default function AdminClaimsPage() {
         </Button>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : claims.length === 0 ? (
         <AdminEmpty title="Chưa có khiếu nại phù hợp" />
       ) : (
@@ -162,8 +163,8 @@ export default function AdminClaimsPage() {
                 className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-[#0B1020] p-4 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-sky-300">
-                    {claim.id.slice(0, 8)}...
+                  <span className="font-bold text-sky-300">
+                    <ShortId value={claim.id} />
                   </span>
                   <StatusBadge
                     tone={claimStatusTone(claim.status)}
@@ -171,15 +172,20 @@ export default function AdminClaimsPage() {
                   />
                 </div>
                 <div className="text-sm font-bold text-white">
-                  {claim.customerEmail || claim.accountId}
+                  {claim.customerEmail || <ShortId value={claim.accountId} />}
                 </div>
                 <p className="line-clamp-2 text-[#94A3B8]">{claim.reason}</p>
                 <div className="flex items-center justify-between text-[#7F8BA5]">
                   <span>{formatDateTime(claim.createdAt)}</span>
-                  <span className="font-mono">
-                    {claim.replacementInventoryItemId
-                      ? `Cấp lại: ${claim.replacementInventoryItemId.slice(0, 8)}`
-                      : 'Chưa cấp lại'}
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    {claim.replacementInventoryItemId ? (
+                      <>
+                        <span>Cấp lại:</span>
+                        <ShortId value={claim.replacementInventoryItemId} />
+                      </>
+                    ) : (
+                      'Chưa cấp lại'
+                    )}
                   </span>
                 </div>
                 <Button
@@ -214,12 +220,12 @@ export default function AdminClaimsPage() {
                     <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(claim.createdAt)}</td>
                     <td className="px-4 py-3 text-[#DCE4F8]">
                       <div>{claim.customerEmail || '-'}</div>
-                      <div className="font-mono text-[11px] text-[#566079]">
-                        {claim.accountId.slice(0, 8)}...
+                      <div className="text-[11px] text-[#566079]">
+                        <ShortId value={claim.accountId} />
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-sky-300">
-                      {claim.orderItemId.slice(0, 8)}...
+                    <td className="px-4 py-3 text-[12px] text-sky-300">
+                      <ShortId value={claim.orderItemId} />
                     </td>
                     <td className="max-w-xs truncate px-4 py-3 text-[#CBD5E1]" title={claim.reason}>
                       {claim.reason}
@@ -230,10 +236,8 @@ export default function AdminClaimsPage() {
                         label={labelOf(WARRANTY_STATUS_LABELS, claim.status)}
                       />
                     </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-[#94A3B8]">
-                      {claim.replacementInventoryItemId
-                        ? `${claim.replacementInventoryItemId.slice(0, 8)}...`
-                        : '-'}
+                    <td className="px-4 py-3 text-[12px] text-[#94A3B8]">
+                      <ShortId value={claim.replacementInventoryItemId} />
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

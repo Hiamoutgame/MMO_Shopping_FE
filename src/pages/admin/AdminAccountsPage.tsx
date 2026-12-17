@@ -24,6 +24,7 @@ import {
   AdminField,
   AdminSelectField,
 } from '../../components/AdminForm/AdminForm';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
@@ -94,6 +95,7 @@ export default function AdminAccountsPage() {
 
   const [selected, setSelected] = useState<AdminAccountDto | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'detail' | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [form, setForm] = useState<AccountFormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<AdminAccountDto | null>(null);
@@ -167,12 +169,14 @@ export default function AdminAccountsPage() {
 
   const openCreate = () => {
     setSelected(null);
+    setModalError(null);
     setForm(emptyForm);
     setModalMode('create');
   };
 
   const openAccount = async (account: AdminAccountDto, mode: 'detail' | 'edit') => {
     setModalMode(mode);
+    setModalError(null);
     setSelected(account);
     setForm(toForm(account));
     try {
@@ -180,12 +184,13 @@ export default function AdminAccountsPage() {
       setSelected(res.account);
       setForm(toForm(res.account));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết tài khoản.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết tài khoản.'));
     }
   };
 
   const saveAccount = async () => {
     setSaving(true);
+    setModalError(null);
     try {
       if (modalMode === 'create') {
         await adminIdentityApi.createAccount(toCreatePayload(form));
@@ -195,7 +200,7 @@ export default function AdminAccountsPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể lưu tài khoản.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể lưu tài khoản.'));
     } finally {
       setSaving(false);
     }
@@ -331,17 +336,18 @@ export default function AdminAccountsPage() {
         </div>
       )}
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : accounts.length === 0 ? (
         <AdminEmpty title="Chưa có tài khoản" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[860px] text-left text-[13px]">
+          <table className="w-full min-w-[920px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
+                <th className="px-4 py-3 font-semibold">ID</th>
                 <th className="px-4 py-3 font-semibold">Email</th>
                 <th className="px-4 py-3 font-semibold">Tên</th>
                 <th className="px-4 py-3 font-semibold">Vai trò</th>
@@ -354,6 +360,9 @@ export default function AdminAccountsPage() {
             <tbody className="divide-y divide-white/5">
               {accounts.map((account) => (
                 <tr key={account.id} className="hover:bg-white/[0.02]">
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={account.id} />
+                  </td>
                   <td className="px-4 py-3 text-[#DCE4F8]">{account.email}</td>
                   <td className="px-4 py-3 text-[#DCE4F8]">{account.name || '-'}</td>
                   <td className="px-4 py-3 text-[#DCE4F8]">
@@ -420,7 +429,10 @@ export default function AdminAccountsPage() {
       <AdminModal
         open={modalMode !== null}
         title={modalMode === 'create' ? 'Tạo tài khoản' : modalMode === 'edit' ? 'Sửa tài khoản' : 'Chi tiết tài khoản'}
-        onClose={() => setModalMode(null)}
+        onClose={() => {
+          setModalMode(null);
+          setModalError(null);
+        }}
         footer={
           modalMode === 'detail' ? undefined : (
             <>
@@ -434,10 +446,15 @@ export default function AdminAccountsPage() {
           )
         }
       >
+        {modalError && (
+          <p role="alert" className="mb-3 text-[13px] font-semibold text-[#FF5C5C]">
+            {modalError}
+          </p>
+        )}
         {modalMode === 'detail' && selected ? (
           <AdminDetailGrid
             items={[
-              { label: 'ID', value: selected.id },
+              { label: 'ID', value: <ShortId value={selected.id} /> },
               { label: 'Email', value: selected.email },
               { label: 'Tên', value: selected.name },
               { label: 'Số điện thoại', value: selected.phone },

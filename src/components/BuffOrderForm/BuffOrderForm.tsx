@@ -49,19 +49,19 @@ export function BuffOrderForm({ campaign, onCreated }: BuffOrderFormProps) {
     quantity >= campaign.minQuantity &&
     quantity <= campaign.maxQuantity;
   const pricedQuantity = useDebounce(quantityValid ? quantity : 0, 300);
-  const { productId, seasonId } = campaign;
+  const { productId } = campaign;
 
   useEffect(() => {
     if (!isAuthenticated || !pricedQuantity) return;
     let cancelled = false;
     chungSucApi
-      .calculatePrice({ productId, quantity: pricedQuantity, seasonId: seasonId ?? undefined })
+      .calculatePrice({ productId, quantity: pricedQuantity })
       .then((result) => !cancelled && setPrice(result))
       .catch(() => !cancelled && setPrice(null));
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, pricedQuantity, productId, seasonId]);
+  }, [isAuthenticated, pricedQuantity, productId]);
 
   const edit = (apply: () => void) => {
     apply();

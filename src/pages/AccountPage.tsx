@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, Lifebuoy, Package, SignOut, UserCircle, Wallet } from '@phosphor-icons/react';
+import { Heart, Key, Lifebuoy, Package, SignOut, UserCircle, Wallet } from '@phosphor-icons/react';
 import { identityApi } from '../common/apis/identityApi';
 import { APP_CONSTANTS } from '../common/const/app';
 import { readApiError } from '../common/libs/apiError';
@@ -126,7 +126,7 @@ export default function AccountPage() {
         </dl>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Link
           to={APP_CONSTANTS.ROUTES.ORDERS}
           className="galaxy-glass flex items-center gap-3 rounded-2xl p-4 transition-colors hover:border-sky-300/40"
@@ -154,6 +154,13 @@ export default function AccountPage() {
         >
           <Lifebuoy size={22} weight="duotone" className="text-amber-300" />
           <span className="text-sm font-bold text-[#f1f5ff]">Hỗ trợ</span>
+        </Link>
+        <Link
+          to={APP_CONSTANTS.ROUTES.PARTNER_API}
+          className="galaxy-glass flex items-center gap-3 rounded-2xl p-4 transition-colors hover:border-sky-300/40"
+        >
+          <Key size={22} weight="duotone" className="text-sky-300" />
+          <span className="text-sm font-bold text-[#f1f5ff]">Partner API V1</span>
         </Link>
       </section>
 

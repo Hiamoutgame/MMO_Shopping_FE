@@ -9,6 +9,7 @@ import { AdminModal } from '../../components/AdminModal/AdminModal';
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
 import { Pagination } from '../../components/Pagination/Pagination';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge/StatusBadge';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
@@ -149,10 +150,10 @@ export default function AdminActivityLogsPage() {
         </div>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : logs.length === 0 ? (
         <AdminEmpty title="Chưa có nhật ký hoạt động" />
       ) : (
@@ -175,14 +176,26 @@ export default function AdminActivityLogsPage() {
                   <td className="px-4 py-3">
                     <StatusBadge tone={actionTone(log.action)} label={labelOf(ACTIVITY_ACTION_LABELS, log.action)} />
                   </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">
-                    {log.accountId ?? '-'}
+                  <td className="px-4 py-3 text-[12px] text-[#DCE4F8]">
+                    <ShortId value={log.accountId} />
                   </td>
                   <td className="px-4 py-3 font-mono text-[12px] text-[#94A3B8]">
                     {log.ipAddress ?? '-'}
                   </td>
                   <td className="px-4 py-3 font-mono text-[12px] text-[#94A3B8]">
-                    {log.refType ? `${log.refType}${log.refId ? `:${log.refId}` : ''}` : '-'}
+                    {log.refType ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span>{log.refType}</span>
+                        {log.refId ? (
+                          <>
+                            <span>:</span>
+                            <ShortId value={log.refId} />
+                          </>
+                        ) : null}
+                      </span>
+                    ) : (
+                      '-'
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -218,12 +231,25 @@ export default function AdminActivityLogsPage() {
         {selected && (
           <AdminDetailGrid
             items={[
-              { label: 'ID', value: selected.id },
+              { label: 'ID', value: <ShortId value={selected.id} /> },
               { label: 'Hành động', value: labelOf(ACTIVITY_ACTION_LABELS, selected.action) },
-              { label: 'ID tài khoản', value: selected.accountId },
+              { label: 'ID tài khoản', value: <ShortId value={selected.accountId} /> },
               { label: 'Địa chỉ IP', value: selected.ipAddress },
               { label: 'Trình duyệt', value: selected.userAgent },
-              { label: 'Mã tham chiếu', value: selected.refType ? `${selected.refType}:${selected.refId}` : null },
+              {
+                label: 'Mã tham chiếu',
+                value: selected.refType ? (
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <span>{selected.refType}</span>
+                    {selected.refId ? (
+                      <>
+                        <span>:</span>
+                        <ShortId value={selected.refId} />
+                      </>
+                    ) : null}
+                  </span>
+                ) : null,
+              },
               { label: 'Thời gian', value: formatDateTime(selected.createdAt) },
               {
                 label: 'Dữ liệu bổ sung',

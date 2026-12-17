@@ -1,4 +1,5 @@
 import { httpClient } from './httpClient';
+import { useMockApi } from '../const/mock';
 import { API_PATHS } from '../const/apiPath';
 import type {
   CategoryDto,
@@ -40,7 +41,7 @@ async function fetchWithDedupAndCache<T>(
   fetcher: () => Promise<T>,
   options?: CatalogRequestOptions
 ): Promise<T> {
-  const force = Boolean(options?.force);
+  const force = useMockApi || Boolean(options?.force);
 
   if (!force) {
     const cached = responseCache.get(key);

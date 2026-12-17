@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { adminCommerceApi } from '../../common/apis/adminApi';
-import type { AdminOrderDto, AdminOrderQuery, OrderStatus } from '../../common/models/admin';
+import type {
+  AdminOrderDto,
+  AdminOrderQuery,
+  OrderStatus,
+  PaymentStatus,
+} from '../../common/models/admin';
 import { getAdminErrorMessage } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import { orderStatusTone } from '../../common/libs/adminStatus';
@@ -23,6 +28,7 @@ import {
   PaymentMethodBadge,
   type OrderPaymentMethod,
 } from '../../components/PaymentMethodBadge/PaymentMethodBadge';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
@@ -35,8 +41,11 @@ const ORDER_STATUSES: OrderStatus[] = [
   'PARTIALLY_REFUNDED',
   'REFUNDED',
 ];
+const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'];
 
 function inferPaymentMethod(order: AdminOrderDto): OrderPaymentMethod {
+  if (order.paymentMethod === 'SEPAY_DIRECT') return 'QR';
+  if (order.paymentMethod === 'WALLET') return 'WALLET';
   return order.orderType.toUpperCase().includes('QR') ? 'QR' : 'WALLET';
 }
 
@@ -44,15 +53,21 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrderDto[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
+  const [searchFilter, setSearchFilter] = useState('');
+  const [appliedSearchFilter, setAppliedSearchFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<PaymentStatus | ''>('');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<'WALLET' | 'SEPAY_DIRECT' | ''>('');
   const [accountFilter, setAccountFilter] = useState('');
   const [appliedAccountFilter, setAppliedAccountFilter] = useState('');
   const { loading, setLoading, error, setError, reloadKey, beginRequest, reload } =
     useAdminRequestState();
 
   const [selected, setSelected] = useState<AdminOrderDto | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState<OrderStatus>('PENDING');
   const [statusLoading, setStatusLoading] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [refunding, setRefunding] = useState<AdminOrderDto | null>(null);
   const [refundForm, setRefundForm] = useState(EMPTY_REFUND);
   const [refundError, setRefundError] = useState<string | null>(null);
@@ -61,7 +76,10 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     let cancelled = false;
     const query: AdminOrderQuery = { page, pageSize: PAGE_SIZE };
+    if (appliedSearchFilter) query.search = appliedSearchFilter;
     if (statusFilter) query.status = statusFilter;
+    if (paymentStatusFilter) query.paymentStatus = paymentStatusFilter;
+    if (paymentMethodFilter) query.paymentMethod = paymentMethodFilter;
     if (appliedAccountFilter) query.accountId = appliedAccountFilter;
 
     adminCommerceApi
@@ -82,11 +100,22 @@ export default function AdminOrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [appliedAccountFilter, page, reloadKey, setError, setLoading, statusFilter]);
+  }, [
+    appliedAccountFilter,
+    appliedSearchFilter,
+    page,
+    paymentMethodFilter,
+    paymentStatusFilter,
+    reloadKey,
+    setError,
+    setLoading,
+    statusFilter,
+  ]);
 
   const applyFilters = () => {
     beginRequest();
     setPage(1);
+    setAppliedSearchFilter(searchFilter.trim());
     setAppliedAccountFilter(accountFilter.trim());
     reload();
   };
@@ -99,26 +128,28 @@ export default function AdminOrdersPage() {
 
   const openOrder = async (order: AdminOrderDto) => {
     setSelected(order);
+    setDetailError(null);
+    setStatusError(null);
     setNextStatus(order.status);
     try {
       const res = await adminCommerceApi.order(order.id);
       setSelected(res.order);
       setNextStatus(res.order.status);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết đơn hàng.'));
+      setDetailError(getAdminErrorMessage(err, 'Không thể tải chi tiết đơn hàng.'));
     }
   };
 
   const updateStatus = async () => {
     if (!selected) return;
     setStatusLoading(true);
+    setStatusError(null);
     try {
       const res = await adminCommerceApi.updateOrderStatus(selected.id, nextStatus);
       setSelected(res.order);
       setOrders((current) => current.map((order) => (order.id === res.order.id ? res.order : order)));
-      setError(null);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể cập nhật trạng thái đơn.'));
+      setStatusError(getAdminErrorMessage(err, 'Không thể cập nhật trạng thái đơn.'));
     } finally {
       setStatusLoading(false);
     }
@@ -163,35 +194,71 @@ export default function AdminOrdersPage() {
         </p>
       </header>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:flex-row md:items-end">
-        <div className="flex-1">
-          <AdminField
-            label="ID tài khoản"
-            value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-          />
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-6">
+        <AdminField
+          label="Tìm mã đơn / email / mã TT"
+          value={searchFilter}
+          placeholder="ORD..., email, MMO..."
+          onChange={(e) => setSearchFilter(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+        />
+        <AdminField
+          label="ID tài khoản / Email"
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+        />
+        <AdminSelectField
+          label="Trạng thái đơn"
+          value={statusFilter}
+          onChange={(e) => {
+            beginRequest();
+            setPage(1);
+            setStatusFilter(e.target.value as OrderStatus | '');
+          }}
+          options={[
+            { label: 'Tất cả trạng thái', value: '' },
+            ...ORDER_STATUSES.map((status) => ({ label: labelOf(ORDER_STATUS_LABELS, status), value: status })),
+          ]}
+        />
+        <AdminSelectField
+          label="Thanh toán"
+          value={paymentStatusFilter}
+          onChange={(e) => {
+            beginRequest();
+            setPage(1);
+            setPaymentStatusFilter(e.target.value as PaymentStatus | '');
+          }}
+          options={[
+            { label: 'Tất cả', value: '' },
+            ...PAYMENT_STATUSES.map((status) => ({ label: labelOf(ORDER_PAYMENT_STATUS_LABELS, status), value: status })),
+          ]}
+        />
+        <AdminSelectField
+          label="Cách thanh toán"
+          value={paymentMethodFilter}
+          onChange={(e) => {
+            beginRequest();
+            setPage(1);
+            setPaymentMethodFilter(e.target.value as 'WALLET' | 'SEPAY_DIRECT' | '');
+          }}
+          options={[
+            { label: 'Tất cả', value: '' },
+            { label: 'Ví của tôi', value: 'WALLET' },
+            { label: 'Chuyển khoản QR', value: 'SEPAY_DIRECT' },
+          ]}
+        />
+        <div className="flex items-end">
+          <Button variant="secondary" size="sm" onClick={applyFilters} className="h-9 w-full">
+            Áp dụng
+          </Button>
         </div>
-        <div className="md:w-56">
-          <AdminSelectField
-            label="Trạng thái"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}
-            options={[
-              { label: 'Tất cả trạng thái', value: '' },
-              ...ORDER_STATUSES.map((status) => ({ label: labelOf(ORDER_STATUS_LABELS, status), value: status })),
-            ]}
-          />
-        </div>
-        <Button variant="secondary" size="sm" onClick={applyFilters} className="min-h-11 shrink-0">
-          Áp dụng
-        </Button>
       </section>
-
-      {error && <AdminError message={error} onRetry={reload} />}
 
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : orders.length === 0 ? (
         <AdminEmpty title="Chưa có đơn hàng" />
       ) : (
@@ -204,7 +271,10 @@ export default function AdminOrdersPage() {
                 className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-[#0B1020] p-4 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-sky-300">#{order.orderNumber}</span>
+                  <div className="flex flex-col gap-1">
+                    <span className="font-mono font-bold text-sky-300">#{order.orderNumber}</span>
+                    <ShortId value={order.id} className="text-[11px] text-[#7F8BA5]" />
+                  </div>
                   <PaymentMethodBadge method={inferPaymentMethod(order)} compact />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,6 +284,7 @@ export default function AdminOrdersPage() {
                     label={labelOf(ORDER_PAYMENT_STATUS_LABELS, order.paymentStatus)}
                   />
                 </div>
+                {order.email && <div className="truncate text-[#CBD5E1]">{order.email}</div>}
                 <div className="flex justify-between text-[#CBD5E1]">
                   <span>
                     Tổng: <strong className="font-mono">{formatCurrency(order.totalAmount)}</strong>
@@ -257,7 +328,8 @@ export default function AdminOrdersPage() {
             <table className="w-full min-w-[960px] text-left text-[13px]">
               <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Mã đơn</th>
+                  <th className="px-4 py-3 font-semibold">Mã đơn / ID</th>
+                  <th className="px-4 py-3 font-semibold">Khách</th>
                   <th className="px-4 py-3 font-semibold">Trạng thái</th>
                   <th className="px-4 py-3 font-semibold">Thanh toán</th>
                   <th className="px-4 py-3 font-semibold">Cách thanh toán</th>
@@ -270,8 +342,17 @@ export default function AdminOrdersPage() {
               <tbody className="divide-y divide-white/5">
                 {orders.map((order) => (
                   <tr key={order.id} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">
-                      {order.orderNumber}
+                    <td className="px-4 py-3">
+                      <div className="font-mono text-[12px] text-[#DCE4F8]">{order.orderNumber}</div>
+                      <div className="text-[11px] text-[#566079]">
+                        <ShortId value={order.id} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-[#94A3B8]">
+                      <div>{order.email || '-'}</div>
+                      <div className="text-[11px] text-[#566079]">
+                        <ShortId value={order.accountId} />
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge tone={orderStatusTone(order.status)} label={labelOf(ORDER_STATUS_LABELS, order.status)} />
@@ -322,21 +403,39 @@ export default function AdminOrdersPage() {
 
       <Pagination page={page} totalPages={totalPages} onChange={changePage} />
 
-      <AdminModal open={selected !== null} title="Chi tiết đơn hàng" onClose={() => setSelected(null)}>
+      <AdminModal
+        open={selected !== null}
+        title="Chi tiết đơn hàng"
+        onClose={() => {
+          setSelected(null);
+          setDetailError(null);
+          setStatusError(null);
+        }}
+      >
         {selected && (
           <div className="flex flex-col gap-5">
+            {detailError && (
+              <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF5C5C]">
+                {detailError}
+              </p>
+            )}
+
             <AdminDetailGrid
               items={[
-                { label: 'ID', value: selected.id },
+                { label: 'ID', value: <ShortId value={selected.id} /> },
                 { label: 'Mã đơn', value: selected.orderNumber },
-                { label: 'ID tài khoản', value: selected.accountId },
+                { label: 'ID tài khoản', value: <ShortId value={selected.accountId} /> },
+                { label: 'Email', value: selected.email },
+                { label: 'Mã thanh toán', value: selected.paymentCode },
                 { label: 'Cách thanh toán', value: inferPaymentMethod(selected) === 'QR' ? 'Chuyển khoản QR' : 'Ví của tôi' },
                 { label: 'Trạng thái đơn', value: labelOf(ORDER_STATUS_LABELS, selected.status) },
                 { label: 'Trạng thái thanh toán', value: labelOf(ORDER_PAYMENT_STATUS_LABELS, selected.paymentStatus) },
+                { label: 'Thanh toán lúc', value: selected.paidAt ? formatDateTime(selected.paidAt) : null },
+                { label: 'Giao hàng lúc', value: selected.deliveredAt ? formatDateTime(selected.deliveredAt) : null },
                 { label: 'Tạm tính', value: formatCurrency(selected.subtotal) },
                 { label: 'Giảm giá', value: formatCurrency(selected.discountAmount) },
                 { label: 'Tổng', value: formatCurrency(selected.totalAmount) },
-                { label: 'Thời gian', value: formatDateTime(selected.placedAt) },
+                { label: 'Thời gian đặt', value: formatDateTime(selected.placedAt) },
               ]}
             />
 
@@ -395,6 +494,11 @@ export default function AdminOrdersPage() {
 
             <section className="rounded-xl border border-white/10 bg-[#07080D] p-4">
               <h3 className="text-[14px] font-bold text-white">Cập nhật trạng thái</h3>
+              {statusError && (
+                <p role="alert" className="mt-2 text-[13px] font-semibold text-[#FF5C5C]">
+                  {statusError}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-end gap-3">
                 <AdminSelectField
                   label="Trạng thái tiếp theo"

@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { adminChungSucApi } from "../../common/apis/chungSucApi";
 import type {
   AdminCampaignDto,
+  BuffPricingSettings,
   CampaignLifecycleAction,
   CampaignStatus,
 } from "../../common/models/chungSuc";
@@ -23,6 +24,7 @@ import {
 import { Button } from "../../components/Button/Button";
 import { useAdminRequestState } from "../../hooks/useAdminRequestState";
 import { AdminBuffPackageModal } from "./AdminBuffPackageModal";
+import { AdminBuffPricingCard } from "./AdminBuffPricingCard";
 import { AdminChungSucRequestsModal } from "./AdminChungSucRequestsModal";
 
 // Khớp với bảng chuyển trạng thái của BE (buff-tuong-tac.service.ts).
@@ -52,6 +54,11 @@ export default function AdminChungSucPage() {
   const [viewingRequests, setViewingRequests] =
     useState<AdminCampaignDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [pricing, setPricing] = useState<BuffPricingSettings | null>(null);
+  const onPricingLoaded = useCallback(
+    (settings: BuffPricingSettings) => setPricing(settings),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +121,8 @@ export default function AdminChungSucPage() {
             Buff tương tác
           </h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Chọn dịch vụ của nhà cung cấp, đặt giá bán rồi bật bán cho khách.
+            Chọn dịch vụ của nhà cung cấp, giá bán tự tính theo hoa hồng, rồi
+            bật bán cho khách.
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing("new")}>
@@ -122,10 +130,12 @@ export default function AdminChungSucPage() {
         </Button>
       </header>
 
-      {error && <AdminError message={error} onRetry={reload} />}
+      <AdminBuffPricingCard onLoaded={onPricingLoaded} onRepriced={reload} />
 
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : campaigns.length === 0 ? (
         <AdminEmpty
           title="Chưa có gói buff"
@@ -238,6 +248,7 @@ export default function AdminChungSucPage() {
       {editing && (
         <AdminBuffPackageModal
           campaign={editing === "new" ? null : editing}
+          pricing={pricing}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

@@ -26,11 +26,21 @@ import {
   AdminField,
   AdminSelectField,
 } from '../../components/AdminForm/AdminForm';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 import { AdminVoucherScopeModal } from './AdminVoucherScopeModal';
 
 const PAGE_SIZE = 20;
 const DISCOUNT_TYPES: DiscountType[] = ['PERCENTAGE', 'FIXED_AMOUNT'];
+const VOUCHER_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateVoucherCode(): string {
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += VOUCHER_CODE_CHARS[Math.floor(Math.random() * VOUCHER_CODE_CHARS.length)];
+  }
+  return `MMO${suffix}`;
+}
 
 interface VoucherFormState {
   code: string;
@@ -106,6 +116,7 @@ export default function AdminVouchersPage() {
   const [selected, setSelected] = useState<AdminVoucherDto | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'detail' | null>(null);
   const [form, setForm] = useState<VoucherFormState>(emptyForm);
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<AdminVoucherDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -141,12 +152,17 @@ export default function AdminVouchersPage() {
 
   const openCreate = () => {
     setSelected(null);
-    setForm(emptyForm);
+    setFormError(null);
+    setForm({
+      ...emptyForm,
+      code: generateVoucherCode(),
+    });
     setModalMode('create');
   };
 
   const openVoucher = async (voucher: AdminVoucherDto, mode: 'detail' | 'edit') => {
     setSelected(voucher);
+    setFormError(null);
     setForm(toForm(voucher));
     setModalMode(mode);
     try {
@@ -154,12 +170,46 @@ export default function AdminVouchersPage() {
       setSelected(res.voucher);
       setForm(toForm(res.voucher));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết mã giảm giá.'));
+      setFormError(getAdminErrorMessage(err, 'Không thể tải chi tiết mã giảm giá.'));
     }
   };
 
+  const validateVoucherForm = (): string | null => {
+    if (!form.code.trim()) return 'Vui lòng nhập mã giảm giá.';
+    if (!form.name.trim()) return 'Vui lòng nhập tên mã giảm giá.';
+    const discountNum = Number(form.discountValue.trim());
+    if (!form.discountValue.trim() || Number.isNaN(discountNum) || discountNum <= 0) {
+      return 'Mức giảm phải là số lớn hơn 0.';
+    }
+    if (form.discountType === 'PERCENTAGE' && discountNum > 100) {
+      return 'Mức giảm theo phần trăm không được vượt quá 100%.';
+    }
+    const usageLimit = Number(form.usageLimit);
+    const perAccountLimit = Number(form.perAccountLimit);
+    if (!Number.isInteger(usageLimit) || usageLimit < 1) {
+      return 'Tổng lượt sử dụng phải là số nguyên >= 1.';
+    }
+    if (!Number.isInteger(perAccountLimit) || perAccountLimit < 1) {
+      return 'Lượt mỗi tài khoản phải là số nguyên >= 1.';
+    }
+    if (!form.startsAt || !form.endsAt) {
+      return 'Vui lòng chọn thời gian bắt đầu và kết thúc.';
+    }
+    if (new Date(form.startsAt).getTime() >= new Date(form.endsAt).getTime()) {
+      return 'Thời gian bắt đầu phải trước thời gian kết thúc.';
+    }
+    return null;
+  };
+
   const saveVoucher = async () => {
+    const validationError = validateVoucherForm();
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+
     setSaving(true);
+    setFormError(null);
     try {
       if (modalMode === 'create') {
         await adminCommerceApi.createVoucher(toCreatePayload(form));
@@ -169,7 +219,7 @@ export default function AdminVouchersPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể lưu mã giảm giá.'));
+      setFormError(getAdminErrorMessage(err, 'Không thể lưu mã giảm giá.'));
     } finally {
       setSaving(false);
     }
@@ -203,17 +253,18 @@ export default function AdminVouchersPage() {
         </Button>
       </header>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : vouchers.length === 0 ? (
         <AdminEmpty title="Chưa có mã giảm giá" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[920px] text-left text-[13px]">
+          <table className="w-full min-w-[960px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
+                <th className="px-4 py-3 font-semibold">ID</th>
                 <th className="px-4 py-3 font-semibold">Mã</th>
                 <th className="px-4 py-3 font-semibold">Tên</th>
                 <th className="px-4 py-3 font-semibold">Loại</th>
@@ -227,6 +278,9 @@ export default function AdminVouchersPage() {
             <tbody className="divide-y divide-white/5">
               {vouchers.map((voucher) => (
                 <tr key={voucher.id} className="hover:bg-white/[0.02]">
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={voucher.id} />
+                  </td>
                   <td className="px-4 py-3 font-mono text-[12px] text-[#DCE4F8]">{voucher.code}</td>
                   <td className="px-4 py-3 text-[#DCE4F8]">{voucher.name}</td>
                   <td className="px-4 py-3 text-[#94A3B8]">{labelOf(DISCOUNT_TYPE_LABELS, voucher.discountType)}</td>
@@ -279,7 +333,12 @@ export default function AdminVouchersPage() {
       <AdminModal
         open={modalMode !== null}
         title={modalMode === 'create' ? 'Tạo mã giảm giá' : modalMode === 'edit' ? 'Sửa mã giảm giá' : 'Chi tiết mã giảm giá'}
-        onClose={() => setModalMode(null)}
+        onClose={() => {
+          if (!saving) {
+            setModalMode(null);
+            setFormError(null);
+          }
+        }}
         footer={
           modalMode === 'detail' ? undefined : (
             <>
@@ -293,10 +352,15 @@ export default function AdminVouchersPage() {
           )
         }
       >
+        {formError && (
+          <p role="alert" className="mb-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] font-semibold text-[#FF5C5C]">
+            {formError}
+          </p>
+        )}
         {modalMode === 'detail' && selected ? (
           <AdminDetailGrid
             items={[
-              { label: 'ID', value: selected.id },
+              { label: 'ID', value: <ShortId value={selected.id} /> },
               { label: 'Mã', value: selected.code },
               { label: 'Tên', value: selected.name },
               { label: 'Loại', value: labelOf(DISCOUNT_TYPE_LABELS, selected.discountType) },
@@ -312,20 +376,46 @@ export default function AdminVouchersPage() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Mã" value={form.code} onChange={(e) => setForm((current) => ({ ...current, code: e.target.value }))} />
-            <AdminField label="Tên" value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminSelectField label="Loại giảm" value={form.discountType} onChange={(e) => setForm((current) => ({ ...current, discountType: e.target.value as DiscountType }))} options={DISCOUNT_TYPES.map((type) => ({ label: labelOf(DISCOUNT_TYPE_LABELS, type), value: type }))} />
-            <AdminField label="Mức giảm" value={form.discountValue} onChange={(e) => setForm((current) => ({ ...current, discountValue: e.target.value }))} />
-            <AdminField label="Đơn tối thiểu" value={form.minimumOrderAmount} onChange={(e) => setForm((current) => ({ ...current, minimumOrderAmount: e.target.value }))} />
-            <AdminField label="Giảm tối đa" value={form.maximumDiscountAmount} onChange={(e) => setForm((current) => ({ ...current, maximumDiscountAmount: e.target.value }))} />
-            <AdminField label="Tổng lượt sử dụng" value={form.usageLimit} onChange={(e) => setForm((current) => ({ ...current, usageLimit: e.target.value }))} />
-            <AdminField label="Lượt mỗi tài khoản" value={form.perAccountLimit} onChange={(e) => setForm((current) => ({ ...current, perAccountLimit: e.target.value }))} />
-            <AdminField label="Bắt đầu" type="datetime-local" value={form.startsAt} onChange={(e) => setForm((current) => ({ ...current, startsAt: e.target.value }))} />
-            <AdminField label="Kết thúc" type="datetime-local" value={form.endsAt} onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))} />
+            <div className="flex items-end gap-2">
+              <AdminField
+                className="flex-1"
+                label="Mã"
+                value={form.code}
+                disabled={saving}
+                placeholder="VD: MMO8X9A2B"
+                onChange={(e) => setForm((current) => ({ ...current, code: e.target.value }))}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={saving}
+                onClick={() => setForm((current) => ({ ...current, code: generateVoucherCode() }))}
+                className="h-9 shrink-0"
+              >
+                Tạo mã mới
+              </Button>
+            </div>
+            <AdminField
+              label="Tên"
+              value={form.name}
+              disabled={saving}
+              placeholder="VD: Giảm 10% đơn từ 100K"
+              onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
+            />
+            <AdminSelectField label="Loại giảm" value={form.discountType} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, discountType: e.target.value as DiscountType }))} options={DISCOUNT_TYPES.map((type) => ({ label: labelOf(DISCOUNT_TYPE_LABELS, type), value: type }))} />
+            <AdminField label="Mức giảm" value={form.discountValue} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, discountValue: e.target.value }))} />
+            <AdminField label="Đơn tối thiểu" value={form.minimumOrderAmount} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, minimumOrderAmount: e.target.value }))} />
+            <AdminField label="Giảm tối đa" value={form.maximumDiscountAmount} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, maximumDiscountAmount: e.target.value }))} />
+            <AdminField label="Tổng lượt sử dụng" value={form.usageLimit} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, usageLimit: e.target.value }))} />
+            <AdminField label="Lượt mỗi tài khoản" value={form.perAccountLimit} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, perAccountLimit: e.target.value }))} />
+            <AdminField label="Bắt đầu" type="datetime-local" value={form.startsAt} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, startsAt: e.target.value }))} />
+            <AdminField label="Kết thúc" type="datetime-local" value={form.endsAt} disabled={saving} onChange={(e) => setForm((current) => ({ ...current, endsAt: e.target.value }))} />
             <label className="flex items-center gap-2 pt-6 text-[13px] text-[#DCE4F8]">
               <input
                 type="checkbox"
                 checked={form.isActive}
+                disabled={saving}
                 onChange={(e) => setForm((current) => ({ ...current, isActive: e.target.checked }))}
               />
               Đang bật

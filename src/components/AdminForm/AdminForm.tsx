@@ -1,4 +1,10 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import {
+  isValidElement,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
 
 type FieldProps = {
   label: string;
@@ -61,7 +67,12 @@ export function AdminTextAreaField({ label, className, ...props }: TextAreaField
   );
 }
 
-export function AdminDetailGrid({ items }: { items: Array<{ label: string; value: unknown }> }) {
+export interface AdminDetailItem {
+  label: string;
+  value: ReactNode;
+}
+
+export function AdminDetailGrid({ items }: { items: AdminDetailItem[] }) {
   return (
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {items.map((item) => (
@@ -72,7 +83,13 @@ export function AdminDetailGrid({ items }: { items: Array<{ label: string; value
           <dd className="mt-1 break-words text-[13px] text-[#DCE4F8]">
             {item.value === null || item.value === undefined || item.value === ''
               ? '-'
-              : String(item.value)}
+              : isValidElement(item.value)
+                ? item.value
+                : typeof item.value === 'string' ||
+                    typeof item.value === 'number' ||
+                    typeof item.value === 'boolean'
+                  ? String(item.value)
+                  : item.value}
           </dd>
         </div>
       ))}

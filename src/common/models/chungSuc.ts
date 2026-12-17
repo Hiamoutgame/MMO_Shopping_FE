@@ -1,28 +1,14 @@
 import type { Money } from './common';
 
 export type CampaignStatus =
-  | 'DRAFT'
-  | 'UPCOMING'
-  | 'ACTIVE'
-  | 'PAUSED'
-  | 'COMPLETED'
-  | 'ENDED'
-  | 'CLOSED';
+  'DRAFT' | 'UPCOMING' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'ENDED' | 'CLOSED';
 
 export type CampaignLifecycleAction = 'activate' | 'pause' | 'end' | 'close';
-
-export interface SeasonDto {
-  id: string;
-  name: string;
-  slug: string;
-  status: string;
-}
 
 export type BuffType = 'VIEW' | 'LIKE' | 'FOLLOW' | 'COMMENT' | 'SHARE';
 
 interface CampaignBase {
   id: string;
-  seasonId: string | null;
   productId: string;
   name: string;
   slug: string;
@@ -40,6 +26,8 @@ export interface CampaignDto extends CampaignBase {
   minQuantity: number;
   maxQuantity: number;
   productName: string | null;
+  // VND cho 1.000 lượt, đã gồm hoa hồng.
+  pricePerThousand: Money | null;
 }
 
 export interface AdminCampaignDto extends CampaignBase {
@@ -50,13 +38,7 @@ export interface AdminCampaignDto extends CampaignBase {
 }
 
 export type ParticipantStatus =
-  | 'PENDING'
-  | 'CHECKING'
-  | 'PROCESSING'
-  | 'COMPLETED'
-  | 'PARTIAL_SUCCESS'
-  | 'FAILED'
-  | 'CANCELLED';
+  'PENDING' | 'CHECKING' | 'PROCESSING' | 'COMPLETED' | 'PARTIAL_SUCCESS' | 'FAILED' | 'CANCELLED';
 
 export interface BuffRequestDto {
   id: string;
@@ -101,8 +83,7 @@ export interface MyRequestDto extends BuffRequestDto {
 }
 
 export type CreateBuffRequest = { targetAccount: string } & (
-  | { requestedQuantity: number }
-  | { comments: string[] }
+  { requestedQuantity: number } | { comments: string[] }
 );
 
 // Dịch vụ của nhà cung cấp mà BE đặt đơn được.
@@ -124,7 +105,17 @@ export interface CreateCampaignRequest {
   platform: string;
   externalServiceId: number;
   maxQuantityPerOrder: number;
-  pricePerThousand: Money;
+}
+
+export interface BuffPricingSettings {
+  usdToVnd: number;
+  commissionPercent: number;
+}
+
+export interface RepriceResult {
+  settings: BuffPricingSettings;
+  updated: number;
+  unavailable: string[];
 }
 
 export type UpdateCampaignRequest = Partial<CreateCampaignRequest>;
@@ -133,7 +124,6 @@ export type UpdateCampaignRequest = Partial<CreateCampaignRequest>;
 export interface CalculatePriceRequest {
   productId: string;
   quantity: number;
-  seasonId?: string;
   couponCode?: string;
 }
 

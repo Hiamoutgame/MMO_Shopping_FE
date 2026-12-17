@@ -1,35 +1,21 @@
 import { useEffect, useState } from 'react';
-import {
-  adminAnalyticsApi,
-  adminCatalogApi,
-  adminSeasonApi,
-} from '../../common/apis/adminApi';
-import {
-  fromDateTimeLocal,
-  getAdminErrorMessage,
-  optionalString,
-} from '../../common/libs/adminForm';
+import { adminAnalyticsApi, adminCatalogApi } from '../../common/apis/adminApi';
+import { fromDateTimeLocal, getAdminErrorMessage } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
-import type {
-  AdminProductDto,
-  ProfitRecord,
-  ProfitSummaryDto,
-  Season,
-} from '../../common/models/admin';
+import type { AdminProductDto, ProfitRecord, ProfitSummaryDto } from '../../common/models/admin';
 import { AdminField, AdminSelectField } from '../../components/AdminForm/AdminForm';
 import { AdminModal } from '../../components/AdminModal/AdminModal';
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 export default function AdminProfitPage() {
   const [records, setRecords] = useState<ProfitRecord[]>([]);
   const [summary, setSummary] = useState<ProfitSummaryDto | null>(null);
   const [products, setProducts] = useState<AdminProductDto[]>([]);
-  const [seasons, setSeasons] = useState<Season[]>([]);
 
   const [filterProductId, setFilterProductId] = useState('');
-  const [filterSeasonId, setFilterSeasonId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [appliedDates, setAppliedDates] = useState<{ startDate?: string; endDate?: string }>({});
@@ -41,7 +27,6 @@ export default function AdminProfitPage() {
   const [form, setForm] = useState({
     orderId: '',
     productId: '',
-    seasonId: '',
     quantity: '1',
     revenue: '',
     cost: '',
@@ -51,14 +36,13 @@ export default function AdminProfitPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      adminCatalogApi.products({ page: 1, pageSize: 100 }).catch(() => ({ items: [] as AdminProductDto[] })),
-      adminSeasonApi.list().catch(() => [] as Season[]),
-    ]).then(([prodRes, seasonRes]) => {
-      if (cancelled) return;
-      setProducts(prodRes.items);
-      setSeasons(Array.isArray(seasonRes) ? seasonRes : []);
-    });
+    adminCatalogApi
+      .products({ page: 1, pageSize: 100 })
+      .catch(() => ({ items: [] as AdminProductDto[] }))
+      .then((prodRes) => {
+        if (cancelled) return;
+        setProducts(prodRes.items.filter((p) => !p.slug.startsWith('buff-')));
+      });
     return () => {
       cancelled = true;
     };
@@ -69,7 +53,6 @@ export default function AdminProfitPage() {
     Promise.all([
       adminAnalyticsApi.profitRecords({
         productId: filterProductId || undefined,
-        seasonId: filterSeasonId || undefined,
       }),
       adminAnalyticsApi.profitSummary(appliedDates),
     ])
@@ -91,7 +74,7 @@ export default function AdminProfitPage() {
     return () => {
       cancelled = true;
     };
-  }, [filterProductId, filterSeasonId, appliedDates, reloadKey, setError, setLoading]);
+  }, [filterProductId, appliedDates, reloadKey, setError, setLoading]);
 
   const applySummaryDates = () => {
     beginRequest();
@@ -106,7 +89,6 @@ export default function AdminProfitPage() {
     setForm({
       orderId: '',
       productId: products[0]?.id ?? '',
-      seasonId: '',
       quantity: '1',
       revenue: '',
       cost: '',
@@ -135,7 +117,6 @@ export default function AdminProfitPage() {
         quantity: qty,
         revenue: form.revenue.trim(),
         cost: form.cost.trim(),
-        seasonId: optionalString(form.seasonId),
       });
       setCreateOpen(false);
       reload();
@@ -146,7 +127,7 @@ export default function AdminProfitPage() {
     }
   };
 
-  const productName = (id: string) => products.find((p) => p.id === id)?.name || id;
+  const productName = (id: string) => products.find((p) => p.id === id)?.name;
 
   return (
     <div className="flex flex-col gap-5">
@@ -197,7 +178,7 @@ export default function AdminProfitPage() {
         </section>
       )}
 
-      <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-5">
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-4">
         <AdminSelectField
           label="Sản phẩm"
           value={filterProductId}
@@ -208,18 +189,6 @@ export default function AdminProfitPage() {
           options={[
             { label: 'Tất cả sản phẩm', value: '' },
             ...products.map((p) => ({ label: p.name, value: p.id })),
-          ]}
-        />
-        <AdminSelectField
-          label="Mùa / Sự kiện"
-          value={filterSeasonId}
-          onChange={(e) => {
-            beginRequest();
-            setFilterSeasonId(e.target.value);
-          }}
-          options={[
-            { label: 'Tất cả mùa', value: '' },
-            ...seasons.map((s) => ({ label: s.name, value: s.id })),
           ]}
         />
         <AdminField
@@ -241,10 +210,10 @@ export default function AdminProfitPage() {
         </div>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : records.length === 0 ? (
         <AdminEmpty title="Chưa có bản ghi lợi nhuận nào" />
       ) : (
@@ -263,26 +232,33 @@ export default function AdminProfitPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {records.map((rec) => (
-                <tr key={rec.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(rec.recordedAt)}</td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-sky-300">{rec.orderId}</td>
-                  <td className="px-4 py-3 text-[#DCE4F8]">{productName(rec.productId)}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{rec.quantity}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">
-                    {formatCurrency(rec.revenue)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-amber-300">
-                    {formatCurrency(rec.cost)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">
-                    {formatCurrency(rec.profit)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
-                    {rec.profitMargin}%
-                  </td>
-                </tr>
-              ))}
+              {records.map((rec) => {
+                const name = productName(rec.productId);
+                return (
+                  <tr key={rec.id} className="hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(rec.recordedAt)}</td>
+                    <td className="px-4 py-3 text-[12px] text-sky-300">
+                      <ShortId value={rec.orderId} />
+                    </td>
+                    <td className="px-4 py-3 text-[#DCE4F8]">
+                      {name ?? <ShortId value={rec.productId} />}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{rec.quantity}</td>
+                    <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">
+                      {formatCurrency(rec.revenue)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-amber-300">
+                      {formatCurrency(rec.cost)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-300">
+                      {formatCurrency(rec.profit)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
+                      {rec.profitMargin}%
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -321,16 +297,6 @@ export default function AdminProfitPage() {
             onChange={(e) => setForm((f) => ({ ...f, productId: e.target.value }))}
             options={products.map((p) => ({ label: p.name, value: p.id }))}
           />
-          <AdminSelectField
-            label="Mùa (tùy chọn)"
-            value={form.seasonId}
-            disabled={saving}
-            onChange={(e) => setForm((f) => ({ ...f, seasonId: e.target.value }))}
-            options={[
-              { label: 'Không gắn mùa', value: '' },
-              ...seasons.map((s) => ({ label: s.name, value: s.id })),
-            ]}
-          />
           <AdminField
             label="Số lượng (>= 1)"
             type="number"
@@ -346,6 +312,7 @@ export default function AdminProfitPage() {
             onChange={(e) => setForm((f) => ({ ...f, revenue: e.target.value }))}
           />
           <AdminField
+            className="md:col-span-2"
             label="Giá vốn (chuỗi VND)"
             value={form.cost}
             disabled={saving}

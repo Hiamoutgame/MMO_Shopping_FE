@@ -1,3 +1,8 @@
+import { ProductImages } from './ProductImages';
+import { uploadImages } from './uploadImages';
+import { catalogApi } from '../../common/apis/catalogApi';
+import { useSearchParams } from 'react-router-dom';
+import AdminCatalogPage from './AdminCatalogPage';
 import { useEffect, useState } from 'react';
 import { adminCatalogApi, adminInventoryApi } from '../../common/apis/adminApi';
 import type {
@@ -14,7 +19,7 @@ import {
   parseJsonRecord,
   stringifyJson,
 } from '../../common/libs/adminForm';
-import { formatDateTime } from '../../common/libs/formatter';
+import { formatCurrency, formatDateTime, formatShortId } from '../../common/libs/formatter';
 import { inventoryStatusTone } from '../../common/libs/adminStatus';
 import { INVENTORY_STATUS_LABELS, labelOf } from '../../common/libs/labels';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
@@ -28,15 +33,19 @@ import {
   AdminSelectField,
   AdminTextAreaField,
 } from '../../components/AdminForm/AdminForm';
+import { InventoryBulkImportModal } from '../../components/InventoryBulkImportModal/InventoryBulkImportModal';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
 const INVENTORY_STATUSES: InventoryStatus[] = ['AVAILABLE', 'RESERVED', 'SOLD', 'VOID'];
+const COST_PRICE_REGEX = /^\d+(\.\d{1,4})?$/;
 
 interface InventoryFormState {
   productId: string;
   productVariantId: string;
   status: InventoryStatus;
+  costPrice: string;
   username: string;
   password: string;
   twoFactor: string;
@@ -53,6 +62,7 @@ const emptyForm: InventoryFormState = {
   productId: '',
   productVariantId: '',
   status: 'AVAILABLE',
+  costPrice: '',
   username: '',
   password: '',
   twoFactor: '',
@@ -80,6 +90,7 @@ function itemToForm(
     productId: findOwnerProductId(item.productVariantId, products),
     productVariantId: item.productVariantId,
     status: item.status,
+    costPrice: item.costPrice ?? '',
     username: '',
     password: '',
     twoFactor: '',
@@ -139,6 +150,15 @@ function buildCredentialPayload(
   return payload;
 }
 
+function parseCostPrice(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!COST_PRICE_REGEX.test(trimmed)) {
+    throw new Error('Giá vốn phải là số thập phân không âm hợp lệ (VD: 25000).');
+  }
+  return trimmed;
+}
+
 function toCreatePayload(form: InventoryFormState): CreateInventoryItemRequest {
   const productVariantId = form.productVariantId.trim();
   if (!productVariantId) {
@@ -148,25 +168,52 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItemRequest {
   if (!payload) {
     throw new Error('Vui lòng nhập thông tin tài khoản.');
   }
+  const costPrice = parseCostPrice(form.costPrice);
   return {
     productVariantId,
     payload,
     publicMetadata: toPublicMetadata(form),
+    ...(costPrice !== undefined ? { costPrice } : {}),
     metadata: parseJsonRecord(form.metadata, 'Dữ liệu bổ sung'),
   };
 }
 
 function toUpdatePayload(form: InventoryFormState): UpdateInventoryItemRequest {
+  const costPrice = parseCostPrice(form.costPrice);
   return {
     productVariantId: form.productVariantId.trim() || undefined,
     status: form.status,
     payload: buildCredentialPayload(form, false),
     publicMetadata: toPublicMetadata(form),
+    costPrice: costPrice ?? null,
     metadata: parseJsonRecord(form.metadata, 'Dữ liệu bổ sung'),
   };
 }
 
 export default function AdminInventoryPage() {
+  const [params, setParams] = useSearchParams();
+  const products = params.get('tab') === 'products';
+  return (
+    <div className="space-y-5">
+      <div className="inline-flex rounded-xl border border-white/10 bg-slate-900 p-1 text-xs font-bold text-slate-400">
+        {['Tồn kho', 'Sản phẩm & phân loại'].map((label, i) => (
+          <button key={label} type="button" aria-pressed={products === Boolean(i)}
+            className="cursor-pointer rounded-lg px-4 py-2.5 hover:text-white aria-pressed:bg-sky-400/15 aria-pressed:text-sky-200"
+            onClick={() => setParams(i ? { tab: 'products' } : {})}>{label}</button>
+        ))}
+      </div>
+      {products ? <AdminCatalogPage /> : <InventoryItems />}
+    </div>
+  );
+}
+
+function InventoryItems() {
+  const [photos, setPhotos] = useState<(File | string)[] | null>(null);
+  const [description, setDescription] = useState<string | null>(null);
+  const resetContent = () => {
+    setPhotos(null);
+    setDescription(null);
+  };
   const [items, setItems] = useState<AdminInventoryItemDto[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
@@ -182,13 +229,17 @@ export default function AdminInventoryPage() {
   const [modalError, setModalError] = useState<string | null>(null);
   const [productOptions, setProductOptions] = useState<AdminProductDto[]>([]);
   const [saving, setSaving] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void adminCatalogApi
       .products({ page: 1, pageSize: 100 })
       .then((res) => {
-        if (!cancelled) setProductOptions(res.items);
+        if (!cancelled) {
+          setProductOptions(res.items.filter((item) => !item.slug.startsWith('buff-')));
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -237,6 +288,7 @@ export default function AdminInventoryPage() {
 
   const openCreate = () => {
     setSelected(null);
+    resetContent();
     setModalError(null);
     const defaultProduct = productOptions[0];
     setForm({
@@ -250,6 +302,7 @@ export default function AdminInventoryPage() {
   const openItem = async (item: AdminInventoryItemDto, mode: 'detail' | 'edit') => {
     setSelected(item);
     setModalError(null);
+    resetContent();
     setForm(itemToForm(item, productOptions));
     setModalMode(mode);
     try {
@@ -257,23 +310,33 @@ export default function AdminInventoryPage() {
       setSelected(detail);
       setForm(itemToForm(detail, productOptions));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tải chi tiết mục kho.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết mục kho.'));
     }
   };
 
   const saveItem = async () => {
     setSaving(true);
     setModalError(null);
+    let published = false;
     try {
-      if (modalMode === 'create') {
-        await adminInventoryApi.create(toCreatePayload(form));
-      } else if (modalMode === 'edit' && selected) {
-        await adminInventoryApi.update(selected.id, toUpdatePayload(form));
+      const create = modalMode === 'create' ? toCreatePayload(form) : null;
+      const update = !create && selected ? toUpdatePayload(form) : null;
+      if (selectedProduct && (photos || description !== null)) {
+        const { product } = await adminCatalogApi.updateProduct(selectedProduct.id, {
+          ...(photos && { imageUrls: await uploadImages(photos) }),
+          ...(description !== null && { description: description.trim() }),
+        });
+        published = true;
+        setProductOptions(items => items.map(item => item.id === product.id ? product : item));
+        resetContent();
+        catalogApi.clearCache();
       }
+      if (create) await adminInventoryApi.create(create);
+      else if (update && selected) await adminInventoryApi.update(selected.id, update);
       setModalMode(null);
       reload();
     } catch (err) {
-      setModalError(getAdminErrorMessage(err, 'Không thể lưu mục kho.'));
+      setModalError((published ? 'Đã lưu nội dung sản phẩm. ' : '') + getAdminErrorMessage(err, 'Không thể lưu mục kho.'));
     } finally {
       setSaving(false);
     }
@@ -295,7 +358,7 @@ export default function AdminInventoryPage() {
       value: variant.id,
     })),
     ...(form.productVariantId && !availableVariants.some((v) => v.id === form.productVariantId)
-      ? [{ label: `Phân loại hiện tại (${form.productVariantId.slice(0, 8)}...)`, value: form.productVariantId }]
+      ? [{ label: `Phân loại hiện tại (${formatShortId(form.productVariantId)})`, value: form.productVariantId }]
       : []),
   ];
 
@@ -303,15 +366,33 @@ export default function AdminInventoryPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Kho hàng</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Kho hàng TikTok</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Quản lý danh sách, chi tiết, thêm mới và cập nhật tài khoản trong kho.
+            Quản lý tài khoản TikTok trong kho, giá vốn và nhập hàng loạt từ tệp .txt / .xlsx.
           </p>
         </div>
-        <Button size="sm" onClick={openCreate}>
-          Thêm vào kho
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setBulkImportOpen(true)}>
+            Nhập hàng loạt (.txt / .xlsx)
+          </Button>
+          <Button size="sm" onClick={openCreate}>
+            Thêm vào kho
+          </Button>
+        </div>
       </header>
+
+      {importNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200">
+          <span>{importNotice}</span>
+          <button
+            type="button"
+            onClick={() => setImportNotice(null)}
+            className="cursor-pointer text-xs font-bold underline"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
       <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-3">
         <AdminField
@@ -336,10 +417,10 @@ export default function AdminInventoryPage() {
         </div>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
       ) : items.length === 0 ? (
         <AdminEmpty title="Chưa có mục kho nào" />
       ) : (
@@ -350,6 +431,7 @@ export default function AdminInventoryPage() {
                 <th className="px-4 py-3 font-semibold">ID</th>
                 <th className="px-4 py-3 font-semibold">ID phân loại</th>
                 <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 text-right font-semibold">Giá vốn</th>
                 <th className="px-4 py-3 font-semibold">Sản phẩm trong đơn</th>
                 <th className="px-4 py-3 font-semibold">Ngày bán</th>
                 <th className="px-4 py-3 font-semibold">Ngày tạo</th>
@@ -359,9 +441,11 @@ export default function AdminInventoryPage() {
             <tbody className="divide-y divide-white/5">
               {items.map((item) => (
                 <tr key={item.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">{item.id}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">
-                    {item.productVariantId}
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={item.id} />
+                  </td>
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={item.productVariantId} />
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge
@@ -369,8 +453,11 @@ export default function AdminInventoryPage() {
                       label={labelOf(INVENTORY_STATUS_LABELS, item.status)}
                     />
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">
-                    {item.orderItemId || '-'}
+                  <td className="px-4 py-3 text-right font-mono text-[12px] text-amber-300">
+                    {item.costPrice ? formatCurrency(item.costPrice) : '-'}
+                  </td>
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={item.orderItemId} />
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">
                     {item.soldAt ? formatDateTime(item.soldAt) : '-'}
@@ -413,19 +500,27 @@ export default function AdminInventoryPage() {
         }
       >
         {modalMode === 'detail' && selected ? (
-          <AdminDetailGrid
-            items={[
-              { label: 'ID', value: selected.id },
-              { label: 'ID phân loại', value: selected.productVariantId },
-              { label: 'Trạng thái', value: labelOf(INVENTORY_STATUS_LABELS, selected.status) },
-              { label: 'ID sản phẩm trong đơn', value: selected.orderItemId },
-              { label: 'Giữ chỗ đến', value: selected.reservedUntil ? formatDateTime(selected.reservedUntil) : null },
-              { label: 'Ngày bán', value: selected.soldAt ? formatDateTime(selected.soldAt) : null },
-              { label: 'Thông tin công khai', value: stringifyJson(selected.publicMetadata) },
-              { label: 'Dữ liệu bổ sung', value: stringifyJson(selected.metadata) },
-              { label: 'Cập nhật lúc', value: formatDateTime(selected.updatedAt) },
-            ]}
-          />
+          <div className="flex flex-col gap-3">
+            {modalError && (
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+                {modalError}
+              </div>
+            )}
+            <AdminDetailGrid
+              items={[
+                { label: 'ID', value: <ShortId value={selected.id} /> },
+                { label: 'ID phân loại', value: <ShortId value={selected.productVariantId} /> },
+                { label: 'Trạng thái', value: labelOf(INVENTORY_STATUS_LABELS, selected.status) },
+                { label: 'Giá vốn', value: selected.costPrice ? formatCurrency(selected.costPrice) : null },
+                { label: 'ID sản phẩm trong đơn', value: <ShortId value={selected.orderItemId} /> },
+                { label: 'Giữ chỗ đến', value: selected.reservedUntil ? formatDateTime(selected.reservedUntil) : null },
+                { label: 'Ngày bán', value: selected.soldAt ? formatDateTime(selected.soldAt) : null },
+                { label: 'Thông tin công khai', value: stringifyJson(selected.publicMetadata) },
+                { label: 'Dữ liệu bổ sung', value: stringifyJson(selected.metadata) },
+                { label: 'Cập nhật lúc', value: formatDateTime(selected.updatedAt) },
+              ]}
+            />
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {modalError && (
@@ -438,6 +533,7 @@ export default function AdminInventoryPage() {
               label="Sản phẩm"
               value={form.productId}
               onChange={(e) => {
+                resetContent();
                 const nextProductId = e.target.value;
                 const nextProduct = productOptions.find((p) => p.id === nextProductId);
                 setForm((current) => ({
@@ -456,15 +552,36 @@ export default function AdminInventoryPage() {
               options={variantSelectOptions}
             />
 
+            {selectedProduct && (
+              <fieldset disabled={saving} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-4 md:col-span-2">
+                <legend className="px-2 text-sm font-bold">Hiển thị trên cửa hàng</legend>
+                <p className="text-xs text-slate-400 md:col-span-2">
+                  Khi lưu, ảnh và mô tả sẽ áp dụng cho tất cả phân loại của {selectedProduct.name}.
+                </p>
+                <ProductImages key={selectedProduct.id} original={selectedProduct.imageUrls ?? []} draft={photos} onChange={setPhotos} disabled={saving} />
+                <AdminTextAreaField className="md:col-span-2" label="Mô tả công khai"
+                  value={description ?? selectedProduct.description ?? ''}
+                  onChange={event => setDescription(event.target.value)} />
+              </fieldset>
+            )}
+
             {modalMode === 'edit' && (
               <AdminSelectField
-                className="md:col-span-2"
                 label="Trạng thái"
                 value={form.status}
                 onChange={(e) => setForm((current) => ({ ...current, status: e.target.value as InventoryStatus }))}
                 options={INVENTORY_STATUSES.map((status) => ({ label: labelOf(INVENTORY_STATUS_LABELS, status), value: status }))}
               />
             )}
+
+            <AdminField
+              className={modalMode === 'edit' ? '' : 'md:col-span-2'}
+              label="Giá vốn (VND, tùy chọn)"
+              placeholder="VD: 25000"
+              inputMode="decimal"
+              value={form.costPrice}
+              onChange={(e) => setForm((current) => ({ ...current, costPrice: e.target.value }))}
+            />
 
             <AdminField
               label="Số người theo dõi"
@@ -560,6 +677,18 @@ export default function AdminInventoryPage() {
           </div>
         )}
       </AdminModal>
+
+      <InventoryBulkImportModal
+        open={bulkImportOpen}
+        onClose={() => setBulkImportOpen(false)}
+        products={productOptions}
+        defaultProductId={productOptions[0]?.id}
+        defaultVariantId={appliedVariantFilter || productOptions[0]?.variants[0]?.id}
+        onImported={(res) => {
+          setImportNotice(`Đã nhập thành công ${res.importedCount} tài khoản TikTok vào kho.`);
+          reload();
+        }}
+      />
     </div>
   );
 }

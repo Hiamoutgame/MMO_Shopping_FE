@@ -30,7 +30,9 @@ Nếu API thật khác tài liệu, dừng lại và báo tôi. Không tự tạ
 
 ### Từ được giữ nguyên
 
-`MMO Shopping`, `TikTok`, `Facebook`, `Instagram`, `YouTube`, `SePay`, `Zalo`, `Telegram`, `Email`, `QR`, `2FA`, `OTP`, `VND`, `SKU`, `API`, `JSON`, `IP`, `ID`, `URL`, `Admin`, `Voucher`, `Buff`.
+`MMO Shopping`, `TikTok`, `Facebook`, `Instagram`, `YouTube`, `Zalo`, `Telegram`, `Email`, `QR`, `2FA`, `OTP`, `VND`, `SKU`, `API`, `JSON`, `IP`, `ID`, `URL`, `Admin`, `Voucher`, `Buff`.
+
+> **Lưu ý 15/12/2026 (`BIZ-UI-05`):** Từ `SePay` **KHÔNG** được hiển thị trên bất kỳ trang giao diện nào phía khách hàng (non-admin); chỉ giữ trong khu vực `/admin/*` và mã enum/API nội bộ.
 
 ## 2. Danh sách việc
 
@@ -79,7 +81,7 @@ Nếu API thật khác tài liệu, dừng lại và báo tôi. Không tự tạ
 | Cách giao hàng | `AUTO` Tự động · `MANUAL` Thủ công · `EXTERNAL` Qua hệ thống ngoài |
 | Kho | `AVAILABLE` Còn hàng · `RESERVED` Đang giữ chỗ · `SOLD` Đã bán · `VOID` Đã hủy |
 | Loại giảm giá | `PERCENTAGE` Giảm theo % · `FIXED_AMOUNT` Giảm số tiền cố định |
-| Mùa / sự kiện | `DRAFT` Bản nháp · `UPCOMING` Sắp diễn ra · `ACTIVE` Đang diễn ra · `PAUSED` Tạm dừng · `ENDED` Đã kết thúc · `ARCHIVED` Đã lưu trữ |
+| ~~Mùa / sự kiện~~ | *(Retired 15/12/2026 — gỡ bỏ)* |
 | Chiến dịch buff | `DRAFT` Bản nháp · `UPCOMING` Sắp diễn ra · `ACTIVE` Đang chạy · `PAUSED` Tạm dừng · `COMPLETED` Hoàn tất · `ENDED` Đã kết thúc · `CLOSED` Đã đóng |
 | Yêu cầu buff | `PENDING` Chờ xử lý · `CHECKING` Đang kiểm tra · `PROCESSING` Đang chạy · `COMPLETED` Hoàn tất · `PARTIAL_SUCCESS` Hoàn tất một phần · `FAILED` Thất bại · `CANCELLED` Đã hủy |
 | Bảo hành | `REQUESTED` Chờ xử lý · `APPROVED` Đã duyệt · `REJECTED` Từ chối · `FULFILLED` Đã xử lý · `CANCELLED` Đã hủy |
@@ -87,7 +89,7 @@ Nếu API thật khác tài liệu, dừng lại và báo tôi. Không tự tạ
 | Người gửi ticket | `USER` Khách hàng · `ADMIN` Shop · `SYSTEM` Hệ thống |
 | Nhật ký hoạt động | `LOGIN_SUCCESS` Đăng nhập thành công · `LOGIN_FAILED` Đăng nhập thất bại · `LOGOUT` Đăng xuất · `PURCHASE` Mua hàng · `DEPOSIT` Nạp tiền · `PASSWORD_CHANGED` Đổi mật khẩu · `PROFILE_UPDATED` Cập nhật thông tin · `IP_AUTO_BLOCKED` Tự động chặn IP · `ACCOUNT_AUTO_LOCKED` Tự động khóa tài khoản |
 | Xác thực tool | `NONE` Không xác thực · `API_KEY` API key · `BEARER_TOKEN` Bearer token · `HMAC` Chữ ký HMAC |
-| Bán thử | `TESTING` Đang thử · `SUCCESS` Thành công · `FAILED` Thất bại · `CONTINUE` Tiếp tục thử · `SCALE` Mở rộng |
+| ~~Bán thử~~ | *(Retired 15/12/2026 — gỡ bỏ)* |
 | Hoàn phí (chữ thường) | `pending` Chờ duyệt · `processing` Đang xử lý · `approved` Đã duyệt · `completed` Hoàn tất · `success` Thành công · `paid` Đã thanh toán · `rejected` Từ chối · `failed` Thất bại · `recalled` Thu hồi |
 
 Trạng thái hoàn phí do dịch vụ ngoài trả về: đổi sang chữ thường trước khi tra bảng.

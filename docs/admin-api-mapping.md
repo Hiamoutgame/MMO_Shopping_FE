@@ -12,15 +12,15 @@ Phạm vi: **65 API quản trị backend đã có mà trang admin chưa gọi**,
 | 2 | Cộng/trừ số dư khách | 1 | Nút ở `/admin/accounts` | `adminApi.ts` | Không |
 | 3 | Đăng xuất mọi phiên | 1 | Nút ở `/admin/accounts` | `adminApi.ts` | Không |
 | 4 | Admin tự cộng ví | 1 | Nút ở `/admin/finance` | `adminApi.ts` | Không |
-| 5 | Ticket hỗ trợ | 4 | Mới: `/admin/tickets` | `adminApi.ts` | Không (email khách: B3) |
-| 6 | Nhật ký hoạt động | 1 | Mới: `/admin/activity-logs` | `adminApi.ts` | Không |
-| 7 | Kết nối tool ngoài | 7 | Mới: `/admin/integrations` | `adminApi.ts` | Riêng bộ lọc (B5) |
-| 8 | Phạm vi và thống kê voucher | 9 | Thêm vào `/admin/vouchers` | `adminApi.ts` | **Có** (B1, B2, B6) |
-| 9 | Mùa / sự kiện | 7 | Mới: `/admin/seasons` | `adminApi.ts` | **Có** (B1, B2) |
-| 10 | Gói sản phẩm | 6 | Mới: `/admin/packages` | `adminApi.ts` | **Có** (B1, B2, B7) |
-| 11 | Nhập hàng và giá vốn | 12 | Mới: `/admin/purchase` | `adminApi.ts` | **Có** (B1, B2, B8) |
-| 12 | Lợi nhuận | 3 | Mới: `/admin/profit` | `adminApi.ts` | **Có** (B1, B8) |
-| 13 | Bán thử sản phẩm | 10 | Mới: `/admin/test-campaigns` | `adminApi.ts` | **Có** (B1, B2) |
+| 5 | Ticket hỗ trợ | 4 | Sửa `/admin/tickets` (UI chat 2 cột kiểu Messenger) | `adminApi.ts` | Không (email khách: B3) |
+| 6 | Nhật ký hoạt động | 1 | `/admin/activity-logs` | `adminApi.ts` | Không |
+| 7 | Kết nối công cụ ngoài → **Partner API Integration** | Spec 007 (`/api/v1/partner/...`) | Làm lại `/admin/integrations` (cấp quyền Partner & scope, quản lý API Key, logs, tài liệu OpenAPI; bỏ CRUD tool cũ & bỏ retail sync) | `adminApi.ts` | **Có** (Spec 007) |
+| 8 | Phạm vi và thống kê voucher | 5 *(bỏ seasons & packages)* | Thêm vào `/admin/vouchers` (ID tự sinh, placeholder Tên) | `adminApi.ts` | **Có** (B1, B2, B6) |
+| 9 | ~~Mùa / sự kiện~~ **(RETIRED 15/12)** | ~~7~~ | **XÓA hoàn toàn `/admin/seasons` (FE + BE + DB)** | Gỡ bỏ | Gỡ BE + migration |
+| 10 | ~~Gói sản phẩm~~ **(RETIRED 15/12)** | ~~6~~ | **XÓA hoàn toàn `/admin/packages` (FE + BE + DB)** | Gỡ bỏ | Gỡ BE + migration |
+| 11 | Nhập hàng và giá vốn *(REFACTOR)* | Import `.txt`/`.xlsx` + Preset | Làm lại `/admin/purchase` & `/admin/inventory` cho **tài khoản TikTok**: upload `.txt`/`.xlsx`, Preview 5 dòng, map cột (`payload` / `publicMetadata` / `costPrice` / `ignore`), kiểm tra lệch cột, lưu Preset | `adminApi.ts` | **Có** (B8, Spec 005 FR-004) |
+| 12 | Lợi nhuận | 3 | `/admin/profit` | `adminApi.ts` | **Có** (B1, B8) |
+| 13 | ~~Bán thử sản phẩm~~ **(RETIRED 15/12)** | ~~10~~ | **XÓA hoàn toàn `/admin/test-campaigns` (FE + BE + DB)** | Gỡ bỏ | Gỡ BE + migration |
 
 Đường dẫn page và tên hàm trong tài liệu là đề xuất, frontend đổi được. Method, đường dẫn API và tên trường là theo code backend, phải giữ đúng.
 
@@ -36,6 +36,11 @@ Phạm vi: **65 API quản trị backend đã có mà trang admin chưa gọi**,
 - Backend **từ chối trường thừa** trong body và query (`400`). Chỉ gửi đúng trường liệt kê; bỏ trường rỗng thay vì gửi `""`.
 - `Idempotency-Key`: tạo một UUID khi mở form và giữ nguyên khi bấm lại sau lỗi mạng. Chỉ tạo key mới cho giao dịch mới.
 - Dấu `?` là không bắt buộc.
+- **Quy ước UI/UX bổ sung (15/12/2026):**
+  - **Không hiển thị chữ `SePay`** ở bất kỳ trang nào phía khách (non-admin); chỉ giữ trong `/admin/*` và mã enum/API nội bộ (`BIZ-UI-05`).
+  - **Hiển thị ID rút gọn:** mọi ID tạo tự động trên UI hiển thị dạng `5 ký tự đầu + .... + 4 ký tự cuối` (ví dụ `tktok_...._qWZt`), có nút copy full ID khi cần (`BIZ-UI-04`).
+  - **Không hiển thị đồng thời Lỗi và Trống:** mọi trang admin phải rẽ nhánh `loading ? <AdminLoading /> : error ? <AdminError /> : items.length === 0 ? <AdminEmpty /> : <List />` (sửa lỗi đang xảy ra ở `AdminOrdersPage.tsx`, `BIZ-UI-07`).
+  - **Kho hàng** tại `/admin/inventory` gồm Tồn kho và Sản phẩm & phân loại. Đường dẫn cũ `/admin/catalog` chuyển về kho. Dịch vụ `buff-*` vẫn thuộc `/admin/buff`. Xem [mẫu API ảnh và mô tả](inventory-product-media.md).
 
 **Cột "Dạng trả về":**
 
@@ -115,14 +120,14 @@ Quy tắc:
 - API 5: cần xác nhận. Nếu admin chọn chính mình thì phiên hiện tại cũng bị thu hồi.
 - API 6: chỉ cộng vào ví của admin đang đăng nhập, không chọn được người nhận.
 
-### 4.3 Ticket hỗ trợ (spec 003 US4)
+### 4.3 Ticket hỗ trợ (spec 003 US4 — Cập nhật Chặng 2: 15/12/2026)
 
 | # | Method | API | Hàm frontend | Gửi lên | Nhận về (`data`) | Dạng |
 |---|---|---|---|---|---|---|
-| 7 | GET | `/admin/tickets` | `adminSupportApi.tickets` | Query: `page?`, `pageSize?`, `status?`, `accountId?` | `Paged<AdminTicket>` (không kèm `messages`) | CHUẨN |
-| 8 | GET | `/admin/tickets/:id` | `adminSupportApi.ticket` | Không | `{ ticket: AdminTicket }` kèm `messages` | CHUẨN |
+| 7 | GET | `/admin/tickets` | `adminSupportApi.tickets` | Query: `page?`, `pageSize?`, `status?`, `accountId?`, `search?` | `Paged<AdminTicket>` (kèm `account: { id, email, displayName }`, không kèm `messages`) | CHUẨN |
+| 8 | GET | `/admin/tickets/:id` | `adminSupportApi.ticket` | Không | `{ ticket: AdminTicket }` kèm `account` và `messages` (sắp xếp `createdAt ASC`) | CHUẨN |
 | 9 | POST | `/admin/tickets/:id/reply` | `adminSupportApi.reply` | `body`, `attachments?` (mảng object) | `{ message: { id } }` | CHUẨN |
-| 10 | PATCH | `/admin/tickets/:id/status` | `adminSupportApi.updateStatus` | `status` | `{ ticket: { id, status } }` | CHUẨN |
+| 10 | PATCH | `/admin/tickets/:id/status` | `adminSupportApi.updateStatus` | `status`, `reason?` | `{ ticket: { id, status } }` | CHUẨN |
 
 Chuyển trạng thái hợp lệ (sai thì `409`):
 
@@ -136,8 +141,11 @@ Chuyển trạng thái hợp lệ (sai thì `409`):
 
 Quy tắc:
 - Trả lời xong, ticket tự chuyển sang `PENDING_USER`. Ticket `CLOSED` không trả lời được (`409`).
-- Sắp xếp `messages` theo `createdAt` ở frontend vì backend không cam kết thứ tự.
-- Không có realtime, tải lại định kỳ khi đang mở chi tiết.
+- `GET /admin/tickets` đã trả sẵn `account: { id, email, displayName }` và hỗ trợ `search?` (`subject`, `account.email`, `account.name`, `ticket.id`), không còn gọi N+1 `GET /admin/accounts/:id`.
+- **Giao diện chat 2 cột kiểu Messenger (`AdminTicketsPage.tsx`):**
+  - Cột trái: ô tìm kiếm (`search`, debounce 300ms) + filter pills lọc trạng thái (`Tất cả`, `Mở`, `Chờ admin`, `Chờ khách`, `Đã giải quyết`, `Đã đóng`) + danh sách hội thoại kèm avatar chữ cái đầu, `StatusBadge`, `<ShortId />`.
+  - Cột phải: header hiển thị avatar, tên/email khách và **dropdown `<select>` đổi trạng thái trực tiếp ngay cạnh tên khách** (chọn là gọi `PATCH /admin/tickets/:id/status` ngay, bỏ nút "Cập nhật trạng thái" riêng).
+  - Không dùng polling/realtime — hiển thị rõ nút **"Tải tin nhắn"** cùng thông báo ngắn cho admin biết cần bấm để xem phản hồi mới từ khách.
 - Khách cũng chưa có trang gửi ticket. API khách đã có: `GET/POST /tickets`, `GET /tickets/:id`, `GET/POST /tickets/:id/messages`.
 
 ### 4.4 Nhật ký hoạt động (spec 005 US3)
@@ -151,45 +159,51 @@ Quy tắc:
 - Backend mới ghi `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGOUT`. Các giá trị khác lọc được nhưng chưa có dữ liệu.
 - `ip` phải khớp chính xác. `accountId` có thể `null`.
 
-### 4.5 Kết nối tool ngoài (spec 003 US1)
+### 4.5 Kết nối Partner API V1 *(Cập nhật Chặng 4 — Spec 007 — 15/12/2026)*
+
+> **Nghiệp vụ chuẩn (`BIZ-UI-08`):** Không dùng CRUD `/admin/integration-endpoints` hay `retail sync` nữa. Trang `/admin/integrations` chuyển hoàn toàn sang quản lý **Partner API V1** (cấp quyền cho tài khoản `USER`, giới hạn IP/rate limit, quản lý/thu hồi API Key, nhật ký request, báo cáo doanh thu đối tác), kết hợp cổng tự quản lý cho khách hàng tại `/account/api`.
+
+**API Quản trị Partner (`/admin/partners/*` — `adminPartnerApi`):**
 
 | # | Method | API | Hàm frontend | Gửi lên | Nhận về (`data`) | Dạng |
 |---|---|---|---|---|---|---|
-| 12 | GET | `/admin/integration-endpoints` | `adminIntegrationApi.list` | Query: `page?`, `pageSize?`, `active?` (xem B5) | `Paged<IntegrationEndpoint>` | CHUẨN |
-| 13 | POST | `/admin/integration-endpoints` | `adminIntegrationApi.create` | `code`, `name`, `baseUrl`, `authType`, `timeoutMs` (≥1), `priority` (≥0), `active`, `submitPath?`, `callbackPath?`, `credentials?`, `metadata?` | `{ integrationEndpoint: { id } }` | CHUẨN |
-| 14 | GET | `/admin/integration-endpoints/:id` | `adminIntegrationApi.detail` | Không | `{ integrationEndpoint: IntegrationEndpoint }` | CHUẨN |
-| 15 | PATCH | `/admin/integration-endpoints/:id` | `adminIntegrationApi.update` | Như tạo, đều `?`, **không có** `code` và `credentials` | `{ integrationEndpoint: { id } }` | CHUẨN |
-| 16 | DELETE | `/admin/integration-endpoints/:id` | `adminIntegrationApi.remove` | Không | `{ deleted: true }` | CHUẨN |
-| 17 | POST | `/admin/integration-endpoints/:id/rotate-credentials` | `adminIntegrationApi.rotateCredentials` | `credentials` (object) | `{ integrationEndpoint: { id, secretKeyVersion } }` | CHUẨN |
-| 18 | POST | `/admin/integration-endpoints/:id/test` | `adminIntegrationApi.test` | `samplePayload?` (object) | `{ testResult: IntegrationTestResult }` | CHUẨN |
+| 12 | GET | `/admin/partners` | `adminPartnerApi.partners` | Query: `page?`, `pageSize?`, `enabled?`, `search?` | `Paged<AdminPartnerAccessDto>` | CHUẨN |
+| 13 | PUT | `/admin/partners/:accountId/access` | `adminPartnerApi.updateAccess` | `enabled`, `allowedScopes?`, `ipWhitelist?`, `rateLimitPerMinute?`, `maxActiveKeys?`, `note?` | `{ access: AdminPartnerAccessDto }` | CHUẨN |
+| 14 | GET | `/admin/partners/keys` | `adminPartnerApi.keys` | Query: `page?`, `pageSize?`, `accountId?`, `isActive?` | `Paged<AdminPartnerKeyDto>` | CHUẨN |
+| 15 | POST | `/admin/partners/keys/:id/revoke` | `adminPartnerApi.revokeKey` | `{ reason? }` | `{ revoked: true, keyId }` | CHUẨN |
+| 16 | GET | `/admin/partners/logs` | `adminPartnerApi.logs` | Query: `page?`, `pageSize?`, `accountId?`, `apiKeyId?`, `statusCode?`, `from?`, `to?` | `Paged<PartnerRequestLogDto>` | CHUẨN |
+| 17 | GET | `/admin/partners/report` | `adminPartnerApi.report` | Query: `accountId?`, `from?`, `to?` | `AdminPartnerReportDto` | CHUẨN |
 
-`credentials` theo `authType`:
+**API Cổng Partner phía User (`/me/*` & `/partner/docs` — `mePartnerApi`):**
 
-| `authType` | Ô cần nhập |
-|---|---|
-| `NONE` | Không |
-| `API_KEY` | `apiKey`, `headerName?` (mặc định `X-Api-Key`) |
-| `BEARER_TOKEN` | `token` |
-| `HMAC` | `secret` |
+| # | Method | API | Hàm frontend | Gửi lên | Nhận về (`data`) | Dạng |
+|---|---|---|---|---|---|---|
+| 18a | GET | `/me/partner/access` | `mePartnerApi.getAccess` | Không | `{ access: MyPartnerAccessDto }` | CHUẨN |
+| 18b | PUT | `/me/partner/ip-whitelist` | `mePartnerApi.updateIpWhitelist` | `{ ipWhitelist: string[] }` | `{ access: MyPartnerAccessDto }` | CHUẨN |
+| 18c | GET / POST | `/me/api-keys` | `mePartnerApi.listKeys` / `createKey` | Tạo: `{ name, scopes?, expiresAt? }` | `{ items }` / `{ key, apiKey }` | CHUẨN |
+| 18d | POST | `/me/api-keys/:id/rotate` | `mePartnerApi.rotateKey` | Không | `{ key, revokedKeyId, apiKey }` | CHUẨN |
+| 18e | POST | `/me/api-keys/:id/revoke` | `mePartnerApi.revokeKey` | Không | `{ revoked: true, keyId }` | CHUẨN |
+| 18f | GET | `/me/partner/orders` | `mePartnerApi.listOrders` | Query: `page?`, `pageSize?`, `status?`, `partnerReference?` | `Paged<PartnerOrderDto>` | CHUẨN |
+| 18g | GET | `/me/partner/logs` | `mePartnerApi.listLogs` | Query: `page?`, `pageSize?`, `apiKeyId?`, `statusCode?`, `from?`, `to?` | `Paged<PartnerRequestLogDto>` | CHUẨN |
+| 18h | GET | `/partner/docs` | `mePartnerApi.getDocs` | Không (public OpenAPI 3.0.3 JSON) | `PartnerOpenApiSpec` | CHUẨN |
 
 Quy tắc:
-- Backend không trả lại mật khẩu/key. Chỉ hiện "Đã cấu hình" theo `credentialsConfigured`; không lưu key ở trình duyệt.
-- Test thất bại vẫn trả thành công, phải đọc `testResult.ok`.
-- Nút Test gọi thật tới tool ngoài (`POST`), cần cảnh báo trước khi bấm. `httpClient` tự hủy sau 10 giây, nên tăng thời gian chờ nếu `timeoutMs` lớn hơn.
+- Backend chỉ trả chuỗi plaintext `apiKey` **đúng 1 lần** khi `createKey` hoặc `rotateKey`; FE hiển thị trong modal `<CopyableField />` kèm cảnh báo lưu trữ ngay, không lưu vào `localStorage`/`sessionStorage`.
+- Chỉ cấp quyền Partner API V1 cho tài khoản có role `USER` (BE trả `400`/`409` nếu cấp cho `ADMIN`).
+- Các thay đổi nguy hiểm (tạm khóa quyền đối tác, xoay key, thu hồi key) đều yêu cầu xác nhận qua `ConfirmDialog`.
+- Customer Partner Portal đặt tại `/account/api` (`PartnerApiPage.tsx`), gắn liên kết từ `/account` (`AccountPage.tsx`).
 
-### 4.6 Phạm vi và thống kê voucher
+### 4.6 Phạm vi và thống kê voucher *(Cập nhật Chặng 1: 15/12/2026)*
+
+> Đã gỡ bỏ phạm vi `seasons` và `packages`; chỉ giữ phạm vi theo `products`. BE đã bọc `createApiResponse` cho tất cả endpoint còn giữ (`CHUẨN`), FE gọi qua `httpClient.get` / `httpClient.patch`.
 
 | # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
 |---|---|---|---|---|---|---|
-| 19 | GET | `/coupons/:voucherId/stats` | `adminCouponApi.stats` | Không | `{ totalUsage, uniqueUsers, totalDiscount, averageDiscount }` | THÔ |
-| 20 | GET | `/coupons/usage` | `adminCouponApi.usage` | Query: `voucherId?` hoặc `accountId?` | `CouponUsage[]` | THÔ |
-| 21 | POST | `/coupons/usage` | Không cần làm giao diện | `voucherId`, `accountId`, `orderId`, `discountAmount` | `CouponUsage` | THÔ |
-| 22 | GET | `/coupons/:voucherId/products` | `adminCouponApi.products` | Không | `{ id, voucherId, productId, product }[]` | THÔ |
-| 23 | PATCH | `/coupons/:voucherId/products` | `adminCouponApi.setProducts` | `productIds: string[]` | Không có body | RỖNG |
-| 24 | GET | `/coupons/:voucherId/seasons` | `adminCouponApi.seasons` | Không | `{ id, voucherId, seasonId, season }[]` | THÔ |
-| 25 | PATCH | `/coupons/:voucherId/seasons` | `adminCouponApi.setSeasons` | `seasonIds: string[]` | Không có body | RỖNG |
-| 26 | GET | `/coupons/:voucherId/packages` | `adminCouponApi.packages` | Không | `{ id, voucherId, packageId, package }[]` | THÔ |
-| 27 | PATCH | `/coupons/:voucherId/packages` | `adminCouponApi.setPackages` | `packageIds: string[]` | Không có body | RỖNG |
+| 19 | GET | `/coupons/:voucherId/stats` | `adminCouponApi.stats` | Không | `{ totalUsage, uniqueUsers, totalDiscount, averageDiscount }` | CHUẨN |
+| 20 | GET | `/coupons/usage` | `adminCouponApi.usage` | Query: `voucherId?` hoặc `accountId?` | `CouponUsage[]` | CHUẨN |
+| 21 | POST | `/coupons/usage` | Không cần làm giao diện | `voucherId`, `accountId`, `orderId`, `discountAmount` | `CouponUsage` | CHUẨN |
+| 22 | GET | `/coupons/:voucherId/products` | `adminCouponApi.products` | Không | `{ id, voucherId, productId, product }[]` | CHUẨN |
+| 23 | PATCH | `/coupons/:voucherId/products` | `adminCouponApi.setProducts` | `productIds: string[]` | `{ updated: true }` | CHUẨN |
 
 Quy tắc:
 - `voucherId` là `id` của voucher ở `/admin/vouchers`.
@@ -197,45 +211,42 @@ Quy tắc:
 - API 20: không có `voucherId` và `accountId` thì trả mảng rỗng. Có cả hai thì chỉ lọc theo `accountId`.
 - API 21 tăng số lượt đã dùng của voucher, không đặt nút cho admin bấm tay.
 
-### 4.7 Mùa / sự kiện
+### 4.7 ~~Mùa / sự kiện~~ *(ĐÃ GỠ BỎ Chặng 1 — 15/12/2026)*
+
+> Đã gỡ hoàn toàn ở FE (`AdminSeasonsPage`, route `/admin/seasons`, `adminSeasonApi`, `seasonId` trong voucher/purchase/profit/buff) và BE (`seasons` module).
+
+### 4.8 ~~Gói sản phẩm~~ *(ĐÃ GỠ BỎ Chặng 1 — 15/12/2026)*
+
+> Đã gỡ hoàn toàn ở FE (`AdminPackagesPage`, route `/admin/packages`, `adminPackageApi`, phạm vi voucher theo packages) và BE (`packages` module). *(Lưu ý: `AdminBuffPackageModal` / `AdminChungSucPage` là dịch vụ Buff tương tác, vẫn giữ nguyên.)*
+
+### 4.9 Nhập hàng TikTok, Preset & Giá vốn *(Cập nhật Chặng 3: 15/12/2026)*
+
+> **Nghiệp vụ chuẩn (`BIZ-UI-03`):**
+> - `/admin/inventory` và `/admin/purchase` **chỉ thao tác với Sản phẩm TikTok** (lọc ẩn/chặn `buff-*`).
+> - Luồng **Import tài khoản TikTok từ file `.txt` / `.xlsx` có Column Mapping & Preset** (`InventoryBulkImportModal.tsx`):
+>   - `.txt`: chọn delimiter (`|`, `:`, `;`, `,`, `Tab`, tự nhập) + checkbox *"Dòng đầu là tiêu đề/ghi chú"*. `.xlsx`: đọc bằng `read-excel-file/browser` (chọn sheet nếu có nhiều sheet).
+>   - Preview 5 dòng đầu + map từng cột vào 4 nhóm: `payload` (mã hóa: `username`, `password`, `email`, `emailPassword`, `2fa`, `cookie`, hoặc tùy chỉnh), `publicMetadata` (công khai: `followerCount`, `videoCount`, `niche`, `engagementRate` — chặn trường nhạy cảm `BIZ-09` / `BIZ-TIKTOK-02`), `costPrice` (cột giá vốn hoặc 1 giá vốn chung `defaultCostPrice`), `ignore`.
+>   - Lưu/cập nhật/xóa **Preset nguồn hàng** để tái sử dụng mapping.
+>   - Kiểm tra lệch số cột & sửa inline hoặc bỏ qua dòng lỗi trước khi gọi preview/import; `POST /admin/inventory-items/import` gửi kèm `Idempotency-Key`.
+
+**API Kho hàng TikTok & Import / Preset (CHUẨN):**
+
+| # | Method | API | Hàm frontend | Gửi lên | Nhận về (`data`) | Dạng |
+|---|---|---|---|---|---|---|
+| 40a | GET/POST/PATCH | `/admin/inventory-items` | `adminInventoryApi.items/create/update` | Thêm `costPrice?` (decimal string `>= 0`) | `{ inventoryItem }` / `Paged` kèm `costPrice` | CHUẨN |
+| 40b | POST | `/admin/inventory-items/import/preview` | `adminInventoryApi.previewImport` | `productVariantId`, `rows`, `expectedColumnCount?`, `columnMappings`, `defaultCostPrice?` | `{ totalRows, validCount, errorCount, expectedColumnCount, canImport, previewRows, errorRows }` | CHUẨN |
+| 40c | POST | `/admin/inventory-items/import` | `adminInventoryApi.bulkImport` | Header `Idempotency-Key`. Body như preview + `presetId?` | `{ importedCount, productVariantId, items }` | CHUẨN |
+| 40d | GET | `/admin/inventory/import-presets` | `adminInventoryApi.importPresets` | Query: `page?`, `pageSize?`, `fileType?`, `search?` | `Paged<InventoryImportPreset>` | CHUẨN |
+| 40e | POST | `/admin/inventory/import-presets` | `adminInventoryApi.createImportPreset` | `name`, `sourceName?`, `fileType`, `config` | `{ preset: InventoryImportPreset }` | CHUẨN |
+| 40f | PATCH | `/admin/inventory/import-presets/:id` | `adminInventoryApi.updateImportPreset` | `name?`, `sourceName?`, `fileType?`, `config?` | `{ preset: InventoryImportPreset }` | CHUẨN |
+| 40g | DELETE | `/admin/inventory/import-presets/:id` | `adminInventoryApi.deleteImportPreset` | Không | `{ deleted: true }` | CHUẨN |
+
+**API Lô nhập & Bậc giá vốn cũ (giữ `*Raw`):**
 
 | # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
 |---|---|---|---|---|---|---|
-| 28 | POST | `/seasons` | `adminSeasonApi.create` | `name`, `slug`, `startDate`, `endDate`, `description?`, `bannerUrl?`, `status?`, `metadata?` | `Season` | THÔ |
-| 29 | PATCH | `/seasons/:id` | `adminSeasonApi.update` | Như tạo, đều `?`, **không có** `slug` | `Season` | THÔ |
-| 30 | POST | `/seasons/:id/activate` | `adminSeasonApi.activate` | Không | `Season` | THÔ |
-| 31 | POST | `/seasons/:id/pause` | `adminSeasonApi.pause` | Không | `Season` | THÔ |
-| 32 | POST | `/seasons/:id/end` | `adminSeasonApi.end` | Không | `Season` | THÔ |
-| 33 | POST | `/seasons/:id/archive` | `adminSeasonApi.archive` | Không | `Season` | THÔ |
-| 34 | DELETE | `/seasons/:id` | `adminSeasonApi.remove` | Không | Không có body | RỖNG |
-
-Quy tắc:
-- Danh sách và chi tiết dùng API đã có, dạng CHUẨN, không phân trang: `GET /seasons`, `GET /seasons/:id`.
-- `startDate` phải trước `endDate`, `slug` không trùng (`400`).
-- Kích hoạt trước ngày bắt đầu thì thành `UPCOMING`, trong thời gian thì `ACTIVE`, đã qua ngày kết thúc thì `400`.
-
-### 4.8 Gói sản phẩm
-
-| # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
-|---|---|---|---|---|---|---|
-| 35 | POST | `/packages` | `adminPackageApi.create` | `name`, `slug`, `quantity` (≥1), `displayPrice`, `unitPrice`, `applicableRoles` (`["USER"]`), `products: { productId, quantity }[]`, `seasonId?`, `description?`, `sortOrder?`, `startDate?`, `endDate?`, `metadata?` | `Package` | THÔ |
-| 36 | PATCH | `/packages/:id` | `adminPackageApi.update` | Như tạo, đều `?`, thêm `isActive?`, **không có** `slug`, `seasonId`, `products` | `Package` | THÔ |
-| 37 | PATCH | `/packages/:id/products` | `adminPackageApi.setProducts` | Body là **mảng trực tiếp**: `[{ productId, quantity }]` | `Package` | THÔ |
-| 38 | POST | `/packages/:id/activate` | `adminPackageApi.activate` | Không | `Package` | THÔ |
-| 39 | POST | `/packages/:id/deactivate` | `adminPackageApi.deactivate` | Không | `Package` | THÔ |
-| 40 | DELETE | `/packages/:id` | `adminPackageApi.remove` | Không | Không có body | RỖNG |
-
-Quy tắc:
-- Danh sách và chi tiết dùng API đã có, dạng CHUẨN, không phân trang: `GET /packages`, `GET /packages/:id`.
-- Giá phải lớn hơn 0; cần ít nhất một sản phẩm và một role. `slug` không trùng.
-- API 37 thay toàn bộ sản phẩm cũ. Chưa có B7 thì không hiện được sản phẩm đang có trong gói.
-
-### 4.9 Nhập hàng và giá vốn
-
-| # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
-|---|---|---|---|---|---|---|
-| 41 | POST | `/purchase/batches` | `adminPurchaseApi.createBatch` | `productId`, `batchNumber`, `quantity` (≥1), `costPerUnit`, `purchaseDate`, `seasonId?`, `supplier?`, `notes?` | `PurchaseBatch` | THÔ |
-| 42 | GET | `/purchase/batches` | `adminPurchaseApi.batches` | Query: `productId?` hoặc `seasonId?` | `PurchaseBatch[]` | THÔ |
+| 41 | POST | `/purchase/batches` | `adminPurchaseApi.createBatch` | `productId`, `batchNumber`, `quantity` (≥1), `costPerUnit`, `purchaseDate`, `supplier?`, `notes?` | `PurchaseBatch` | THÔ |
+| 42 | GET | `/purchase/batches` | `adminPurchaseApi.batches` | Query: `productId?` | `PurchaseBatch[]` | THÔ |
 | 43 | GET | `/purchase/batches/:id` | `adminPurchaseApi.batch` | Không | `PurchaseBatch` | THÔ |
 | 44 | PATCH | `/purchase/batches/:id` | `adminPurchaseApi.updateBatch` | `batchNumber?`, `quantity?`, `costPerUnit?`, `supplier?`, `purchaseDate?`, `notes?` | `PurchaseBatch` | THÔ |
 | 45 | DELETE | `/purchase/batches/:id` | `adminPurchaseApi.removeBatch` | Không | Không có body | RỖNG |
@@ -247,36 +258,23 @@ Quy tắc:
 | 51 | GET | `/purchase/cost-calculations` | `adminPurchaseApi.calculateCost` | Query bắt buộc: `productId`, `quantity` | `{ cost }` (giá vốn **mỗi đơn vị**) | THÔ |
 | 52 | GET | `/purchase/products/:productId/average-cost` | `adminPurchaseApi.averageCost` | Không | `{ averageCost }` | THÔ |
 
-Quy tắc: danh sách không phân trang. `totalCost` do backend tính, không gửi lên.
+Quy tắc: danh sách `/purchase/*` không phân trang. `totalCost` do backend tính, không gửi lên. Cả `inventory` và `purchase` đều chặn `buff-*` (`NON_TIKTOK_PRODUCT_NOT_ALLOWED`).
 
-### 4.10 Lợi nhuận
+### 4.10 Lợi nhuận *(Cập nhật Chặng 1: 15/12/2026)*
+
+> Đã gỡ `seasonId`. BE đã bọc `createApiResponse` cho các endpoint còn giữ (`CHUẨN`), FE gọi qua `httpClient.get` / `httpClient.post`.
 
 | # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
 |---|---|---|---|---|---|---|
-| 53 | POST | `/analytics/profit-records` | `adminAnalyticsApi.createProfitRecord` | `orderId`, `productId`, `quantity` (≥1), `revenue`, `cost`, `seasonId?` | `ProfitRecord` | THÔ |
-| 54 | GET | `/analytics/profit-records` | `adminAnalyticsApi.profitRecords` | Query: `productId?` hoặc `seasonId?` | `ProfitRecord[]` | THÔ |
-| 55 | GET | `/analytics/profit-summary` | `adminAnalyticsApi.profitSummary` | Query: `startDate?`, `endDate?` | `{ totalRevenue, totalCost, totalProfit, averageMargin, recordCount }` | THÔ |
+| 53 | POST | `/analytics/profit-records` | `adminAnalyticsApi.createProfitRecord` | `orderId`, `productId`, `quantity` (≥1), `revenue`, `cost` | `ProfitRecord` | CHUẨN |
+| 54 | GET | `/analytics/profit-records` | `adminAnalyticsApi.profitRecords` | Query: `productId?` | `ProfitRecord[]` | CHUẨN |
+| 55 | GET | `/analytics/profit-summary` | `adminAnalyticsApi.profitSummary` | Query: `startDate?`, `endDate?` | `{ totalRevenue, totalCost, totalProfit, averageMargin, recordCount }` | CHUẨN |
 
 Quy tắc: `profit` và `profitMargin` do backend tính. Backend còn nhận `sellerId` nhưng role seller đã ngừng, không dùng.
 
-### 4.11 Bán thử sản phẩm
+### 4.11 ~~Bán thử sản phẩm~~ *(ĐÃ GỠ BỎ Chặng 1 — 15/12/2026)*
 
-| # | Method | API | Hàm frontend | Gửi lên | Nhận về | Dạng |
-|---|---|---|---|---|---|---|
-| 56 | POST | `/analytics/test-campaigns` | `adminAnalyticsApi.createTest` | `productId`, `name`, `testBudget`, `testQuantity` (≥1), `costPerUnit`, `startDate`, `seasonId?` | `TestCampaign` | THÔ |
-| 57 | GET | `/analytics/test-campaigns` | `adminAnalyticsApi.tests` | Query: `productId?` | `TestCampaign[]` | THÔ |
-| 58 | GET | `/analytics/test-campaigns/:id` | `adminAnalyticsApi.test` | Không | `TestCampaign` | THÔ |
-| 59 | PATCH | `/analytics/test-campaigns/:id` | `adminAnalyticsApi.updateTest` | `name?`, `testBudget?`, `testQuantity?`, `costPerUnit?`, `soldQuantity?`, `revenue?`, `profit?`, `status?`, `endDate?`, `conclusions?` | `TestCampaign` | THÔ |
-| 60 | POST | `/analytics/test-campaigns/:id/sales` | `adminAnalyticsApi.recordTestSale` | `quantity` (≥1), `salePrice` (giá mỗi đơn vị) | `TestCampaign` | THÔ |
-| 61 | GET | `/analytics/test-campaigns/:id/evaluation` | `adminAnalyticsApi.evaluateTest` | Không | `{ campaign, performanceMetrics }` | THÔ |
-| 62 | POST | `/analytics/test-campaigns/:id/mark-success` | `adminAnalyticsApi.markTestSuccess` | `conclusions?` | `TestCampaign` | THÔ |
-| 63 | POST | `/analytics/test-campaigns/:id/mark-failed` | `adminAnalyticsApi.markTestFailed` | `conclusions?` | `TestCampaign` | THÔ |
-| 64 | POST | `/analytics/test-campaigns/:id/mark-scale` | `adminAnalyticsApi.markTestScale` | `conclusions?` | `TestCampaign` | THÔ |
-| 65 | DELETE | `/analytics/test-campaigns/:id` | `adminAnalyticsApi.removeTest` | Không | Không có body | RỖNG |
-
-Quy tắc:
-- Chỉ ghi doanh số khi trạng thái là `TESTING`, nếu không trả `400`.
-- `performanceMetrics`: `{ soldPercentage, profitMargin, roi, breakEven, recommendation }`. `recommendation` là `SCALE`, `CONTINUE` hoặc `FAILED`.
+> Đã gỡ hoàn toàn ở FE (`AdminTestCampaignsPage`, route `/admin/test-campaigns`, `adminAnalyticsApi.*Test*`) và BE (`ProductTestCampaign` / `/analytics/test-campaigns*`).
 
 ## 5. Kiểu dữ liệu TypeScript
 
@@ -332,9 +330,16 @@ export interface TicketMessage {
   createdAt: string;
 }
 
+export interface AdminTicketAccountSummary {
+  id: string;
+  email: string;
+  displayName: string | null;
+}
+
 export interface AdminTicket {
   id: string;
   accountId: string;
+  account?: AdminTicketAccountSummary | null;
   subject: string;
   status: TicketStatus;
   lastMessageAt: string | null;
@@ -397,38 +402,9 @@ export interface CouponUsage {
   usedAt: string;
 }
 
-export type SeasonStatus =
-  | 'DRAFT' | 'UPCOMING' | 'ACTIVE' | 'PAUSED' | 'ENDED' | 'ARCHIVED';
-
-export interface Season {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  bannerUrl: string | null;
-  startDate: string;
-  endDate: string;
-  status: SeasonStatus;
-}
-
-export interface Package {
-  id: string;
-  seasonId: string | null;
-  name: string;
-  slug: string;
-  description: string | null;
-  quantity: number;
-  displayPrice: Money;
-  unitPrice: Money;
-  isActive: boolean;
-  startDate: string | null;
-  endDate: string | null;
-}
-
 export interface PurchaseBatch {
   id: string;
   productId: string;
-  seasonId: string | null;
   batchNumber: string;
   quantity: number;
   costPerUnit: Money;
@@ -451,7 +427,6 @@ export interface ProfitRecord {
   id: string;
   orderId: string;
   productId: string;
-  seasonId: string | null;
   quantity: number;
   revenue: Money;
   cost: Money;
@@ -460,21 +435,27 @@ export interface ProfitRecord {
   recordedAt: string;
 }
 
-export interface TestCampaign {
+export interface AdminOrderDto {
   id: string;
-  productId: string;
-  seasonId: string | null;
-  name: string;
-  testBudget: Money;
-  testQuantity: number;
-  costPerUnit: Money;
-  soldQuantity: number;
-  revenue: Money;
-  profit: Money;
-  status: 'TESTING' | 'SUCCESS' | 'FAILED' | 'CONTINUE' | 'SCALE';
-  startDate: string;
-  endDate: string | null;
-  conclusions: string | null;
+  accountId: string;
+  voucherId: string | null;
+  orderNumber: string;
+  orderType: string;
+  paymentMethod?: 'WALLET' | 'SEPAY_DIRECT' | null;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  email?: string | null;
+  paymentCode?: string | null;
+  paidAt?: string | null;
+  deliveredAt?: string | null;
+  expiresAt?: string | null;
+  subtotal: Money;
+  discountAmount: Money;
+  totalAmount: Money;
+  refundedAmount: Money;
+  currency: string;
+  placedAt: string;
+  items: AdminOrderItemDto[];
 }
 ```
 
@@ -482,10 +463,11 @@ export interface TestCampaign {
 
 Các API này frontend đã gọi, chỉ thiếu trường.
 
-| Page | API đang dùng | Cần thêm |
+| Page | API đang dùng | Cần thêm / Đã đồng bộ |
 |---|---|---|
+| Đơn hàng (Chặng 1) | `GET /admin/orders`, `GET /admin/orders/:id` | Bổ sung `paymentMethod`, `paidAt`, `email`, `deliveredAt`, `expiresAt`, `paymentCode`; query thêm `search?`, `paymentStatus?`, `paymentMethod?`. |
 | Chung sức, yêu cầu | `PATCH /campaigns/requests/:requestId/status` | `completedQuantity?`, `failedQuantity?` |
-| Chung sức, campaign | `POST /campaigns`, `PATCH /campaigns/:id` | `completionConditions?` (object) |
+| Chung sức, campaign | `POST /campaigns`, `PATCH /campaigns/:id` | Gỡ `seasonId`; `completionConditions?` (object) |
 | Tài chính, sổ ví | `GET /admin/wallet-ledgers` | Query `purpose?`, ví dụ `ADMIN_ADJUSTMENT` |
 | Tài chính, SePay | `POST /admin/payments/sepay/sync` | Cho chọn `sinceHours`, hiện cố định 24 |
 | Dashboard | `GET /admin/dashboard/overview` | Hiện thêm `last24Hours`, đã có sẵn trong response |

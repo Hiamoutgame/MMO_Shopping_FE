@@ -3,6 +3,7 @@ import { API_PATHS } from '../const/apiPath';
 import type {
   AdminCampaignDto,
   AdminCampaignRequestDto,
+  BuffPricingSettings,
   BuffRequestDto,
   CalculatePriceRequest,
   CampaignDto,
@@ -12,6 +13,7 @@ import type {
   MyRequestDto,
   PriceCalculationDto,
   ProviderServiceDto,
+  RepriceResult,
   UpdateCampaignRequest,
   UpdateRequestStatusRequest,
 } from '../models/chungSuc';
@@ -52,6 +54,17 @@ export const adminChungSucApi = {
 
   providerServices(): Promise<ProviderServiceDto[]> {
     return httpClient.get<ProviderServiceDto[]>(API_PATHS.CAMPAIGNS.PROVIDER_SERVICES, {
+      timeout: PROVIDER_TIMEOUT_MS,
+    });
+  },
+
+  pricingSettings(): Promise<BuffPricingSettings> {
+    return httpClient.get<BuffPricingSettings>(API_PATHS.CAMPAIGNS.PRICING_SETTINGS);
+  },
+
+  // BE hỏi lại nhà cung cấp để tính giá mọi gói.
+  updatePricingSettings(payload: BuffPricingSettings): Promise<RepriceResult> {
+    return httpClient.patch<RepriceResult>(API_PATHS.CAMPAIGNS.PRICING_SETTINGS, payload, {
       timeout: PROVIDER_TIMEOUT_MS,
     });
   },

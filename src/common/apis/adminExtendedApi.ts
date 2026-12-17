@@ -7,38 +7,24 @@ import type {
   AverageCostResult,
   CostCalculationResult,
   CostTier,
-  CouponPackageScopeDto,
   CouponProductScopeDto,
-  CouponSeasonScopeDto,
   CouponStatsDto,
   CouponUsage,
   CreateCostTierRequest,
   CreateIntegrationEndpointRequest,
-  CreatePackageRequest,
   CreateProfitRecordRequest,
   CreatePurchaseBatchRequest,
-  CreateSeasonRequest,
-  CreateTestCampaignRequest,
   IntegrationEndpoint,
   IntegrationEndpointQuery,
   IntegrationTestResult,
-  Package,
-  PackageProductInput,
   ProfitRecord,
   ProfitSummaryDto,
   PurchaseBatch,
-  RecordTestSaleRequest,
-  Season,
-  TestCampaign,
-  TestCampaignEvaluationDto,
   TicketReplyRequest,
   TicketStatus,
   UpdateCostTierRequest,
   UpdateIntegrationEndpointRequest,
-  UpdatePackageRequest,
   UpdatePurchaseBatchRequest,
-  UpdateSeasonRequest,
-  UpdateTestCampaignRequest,
 } from '../models/admin';
 
 function cleanObject<T extends object>(obj: T): Partial<T> {
@@ -78,10 +64,11 @@ export const adminSupportApi = {
   updateStatus(
     id: string,
     status: TicketStatus,
+    reason?: string,
   ): Promise<{ ticket: { id: string; status: TicketStatus } }> {
     return httpClient.patch<{ ticket: { id: string; status: TicketStatus } }>(
       API_PATHS.ADMIN.TICKET_STATUS(id),
-      { status },
+      cleanObject({ status, reason }),
     );
   },
 };
@@ -154,117 +141,23 @@ export const adminIntegrationApi = {
 
 export const adminCouponApi = {
   stats(voucherId: string): Promise<CouponStatsDto> {
-    return httpClient.getRaw<CouponStatsDto>(API_PATHS.COUPONS.STATS(voucherId));
+    return httpClient.get<CouponStatsDto>(API_PATHS.COUPONS.STATS(voucherId));
   },
 
   usage(query: { voucherId?: string; accountId?: string } = {}): Promise<CouponUsage[]> {
-    return httpClient.getRaw<CouponUsage[]>(API_PATHS.COUPONS.USAGE, {
+    return httpClient.get<CouponUsage[]>(API_PATHS.COUPONS.USAGE, {
       params: cleanObject(query),
     });
   },
 
   products(voucherId: string): Promise<CouponProductScopeDto[]> {
-    return httpClient.getRaw<CouponProductScopeDto[]>(API_PATHS.COUPONS.PRODUCTS(voucherId));
+    return httpClient.get<CouponProductScopeDto[]>(API_PATHS.COUPONS.PRODUCTS(voucherId));
   },
 
-  setProducts(voucherId: string, productIds: string[]): Promise<void> {
-    return httpClient.patchRaw<void>(API_PATHS.COUPONS.PRODUCTS(voucherId), { productIds });
-  },
-
-  seasons(voucherId: string): Promise<CouponSeasonScopeDto[]> {
-    return httpClient.getRaw<CouponSeasonScopeDto[]>(API_PATHS.COUPONS.SEASONS(voucherId));
-  },
-
-  setSeasons(voucherId: string, seasonIds: string[]): Promise<void> {
-    return httpClient.patchRaw<void>(API_PATHS.COUPONS.SEASONS(voucherId), { seasonIds });
-  },
-
-  packages(voucherId: string): Promise<CouponPackageScopeDto[]> {
-    return httpClient.getRaw<CouponPackageScopeDto[]>(API_PATHS.COUPONS.PACKAGES(voucherId));
-  },
-
-  setPackages(voucherId: string, packageIds: string[]): Promise<void> {
-    return httpClient.patchRaw<void>(API_PATHS.COUPONS.PACKAGES(voucherId), { packageIds });
-  },
-};
-
-// ---------------------------------------------------------------------------
-// Seasons (Section 4.7)
-// ---------------------------------------------------------------------------
-
-export const adminSeasonApi = {
-  list(): Promise<Season[]> {
-    return httpClient.get<Season[]>(API_PATHS.SEASONS.LIST);
-  },
-
-  detail(id: string): Promise<Season> {
-    return httpClient.get<Season>(API_PATHS.SEASONS.DETAIL(id));
-  },
-
-  create(payload: CreateSeasonRequest): Promise<Season> {
-    return httpClient.postRaw<Season>(API_PATHS.SEASONS.LIST, cleanObject(payload));
-  },
-
-  update(id: string, payload: UpdateSeasonRequest): Promise<Season> {
-    return httpClient.patchRaw<Season>(API_PATHS.SEASONS.DETAIL(id), cleanObject(payload));
-  },
-
-  activate(id: string): Promise<Season> {
-    return httpClient.postRaw<Season>(API_PATHS.SEASONS.ACTIVATE(id));
-  },
-
-  pause(id: string): Promise<Season> {
-    return httpClient.postRaw<Season>(API_PATHS.SEASONS.PAUSE(id));
-  },
-
-  end(id: string): Promise<Season> {
-    return httpClient.postRaw<Season>(API_PATHS.SEASONS.END(id));
-  },
-
-  archive(id: string): Promise<Season> {
-    return httpClient.postRaw<Season>(API_PATHS.SEASONS.ARCHIVE(id));
-  },
-
-  remove(id: string): Promise<void> {
-    return httpClient.deleteRaw<void>(API_PATHS.SEASONS.DETAIL(id));
-  },
-};
-
-// ---------------------------------------------------------------------------
-// Packages (Section 4.8)
-// ---------------------------------------------------------------------------
-
-export const adminPackageApi = {
-  list(): Promise<Package[]> {
-    return httpClient.get<Package[]>(API_PATHS.PACKAGES.LIST);
-  },
-
-  detail(id: string): Promise<Package> {
-    return httpClient.get<Package>(API_PATHS.PACKAGES.DETAIL(id));
-  },
-
-  create(payload: CreatePackageRequest): Promise<Package> {
-    return httpClient.postRaw<Package>(API_PATHS.PACKAGES.LIST, cleanObject(payload));
-  },
-
-  update(id: string, payload: UpdatePackageRequest): Promise<Package> {
-    return httpClient.patchRaw<Package>(API_PATHS.PACKAGES.DETAIL(id), cleanObject(payload));
-  },
-
-  setProducts(id: string, products: PackageProductInput[]): Promise<Package> {
-    return httpClient.patchRaw<Package>(API_PATHS.PACKAGES.PRODUCTS(id), products);
-  },
-
-  activate(id: string): Promise<Package> {
-    return httpClient.postRaw<Package>(API_PATHS.PACKAGES.ACTIVATE(id));
-  },
-
-  deactivate(id: string): Promise<Package> {
-    return httpClient.postRaw<Package>(API_PATHS.PACKAGES.DEACTIVATE(id));
-  },
-
-  remove(id: string): Promise<void> {
-    return httpClient.deleteRaw<void>(API_PATHS.PACKAGES.DETAIL(id));
+  setProducts(voucherId: string, productIds: string[]): Promise<{ updated: boolean }> {
+    return httpClient.patch<{ updated: boolean }>(API_PATHS.COUPONS.PRODUCTS(voucherId), {
+      productIds,
+    });
   },
 };
 
@@ -277,7 +170,7 @@ export const adminPurchaseApi = {
     return httpClient.postRaw<PurchaseBatch>(API_PATHS.PURCHASE.BATCHES, cleanObject(payload));
   },
 
-  batches(query: { productId?: string; seasonId?: string } = {}): Promise<PurchaseBatch[]> {
+  batches(query: { productId?: string } = {}): Promise<PurchaseBatch[]> {
     return httpClient.getRaw<PurchaseBatch[]>(API_PATHS.PURCHASE.BATCHES, {
       params: cleanObject(query),
     });
@@ -335,88 +228,26 @@ export const adminPurchaseApi = {
 };
 
 // ---------------------------------------------------------------------------
-// Analytics: Profit & Test Campaigns (Section 4.10, 4.11)
+// Analytics: Profit (Section 4.10)
 // ---------------------------------------------------------------------------
 
 export const adminAnalyticsApi = {
   createProfitRecord(payload: CreateProfitRecordRequest): Promise<ProfitRecord> {
-    return httpClient.postRaw<ProfitRecord>(
+    return httpClient.post<ProfitRecord>(
       API_PATHS.ANALYTICS.PROFIT_RECORDS,
       cleanObject(payload),
     );
   },
 
-  profitRecords(query: { productId?: string; seasonId?: string } = {}): Promise<ProfitRecord[]> {
-    return httpClient.getRaw<ProfitRecord[]>(API_PATHS.ANALYTICS.PROFIT_RECORDS, {
+  profitRecords(query: { productId?: string } = {}): Promise<ProfitRecord[]> {
+    return httpClient.get<ProfitRecord[]>(API_PATHS.ANALYTICS.PROFIT_RECORDS, {
       params: cleanObject(query),
     });
   },
 
   profitSummary(query: { startDate?: string; endDate?: string } = {}): Promise<ProfitSummaryDto> {
-    return httpClient.getRaw<ProfitSummaryDto>(API_PATHS.ANALYTICS.PROFIT_SUMMARY, {
+    return httpClient.get<ProfitSummaryDto>(API_PATHS.ANALYTICS.PROFIT_SUMMARY, {
       params: cleanObject(query),
     });
-  },
-
-  createTest(payload: CreateTestCampaignRequest): Promise<TestCampaign> {
-    return httpClient.postRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGNS,
-      cleanObject(payload),
-    );
-  },
-
-  tests(query: { productId?: string } = {}): Promise<TestCampaign[]> {
-    return httpClient.getRaw<TestCampaign[]>(API_PATHS.ANALYTICS.TEST_CAMPAIGNS, {
-      params: cleanObject(query),
-    });
-  },
-
-  test(id: string): Promise<TestCampaign> {
-    return httpClient.getRaw<TestCampaign>(API_PATHS.ANALYTICS.TEST_CAMPAIGN_DETAIL(id));
-  },
-
-  updateTest(id: string, payload: UpdateTestCampaignRequest): Promise<TestCampaign> {
-    return httpClient.patchRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_DETAIL(id),
-      cleanObject(payload),
-    );
-  },
-
-  recordTestSale(id: string, payload: RecordTestSaleRequest): Promise<TestCampaign> {
-    return httpClient.postRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_SALES(id),
-      cleanObject(payload),
-    );
-  },
-
-  evaluateTest(id: string): Promise<TestCampaignEvaluationDto> {
-    return httpClient.getRaw<TestCampaignEvaluationDto>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_EVALUATION(id),
-    );
-  },
-
-  markTestSuccess(id: string, conclusions?: string): Promise<TestCampaign> {
-    return httpClient.postRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_MARK_SUCCESS(id),
-      conclusions ? { conclusions } : {},
-    );
-  },
-
-  markTestFailed(id: string, conclusions?: string): Promise<TestCampaign> {
-    return httpClient.postRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_MARK_FAILED(id),
-      conclusions ? { conclusions } : {},
-    );
-  },
-
-  markTestScale(id: string, conclusions?: string): Promise<TestCampaign> {
-    return httpClient.postRaw<TestCampaign>(
-      API_PATHS.ANALYTICS.TEST_CAMPAIGN_MARK_SCALE(id),
-      conclusions ? { conclusions } : {},
-    );
-  },
-
-  removeTest(id: string): Promise<void> {
-    return httpClient.deleteRaw<void>(API_PATHS.ANALYTICS.TEST_CAMPAIGN_DETAIL(id));
   },
 };

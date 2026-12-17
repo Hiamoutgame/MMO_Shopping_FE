@@ -28,6 +28,7 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
   const [requests, setRequests] = useState<AdminCampaignRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [note, setNote] = useState('');
   const [externalOrderId, setExternalOrderId] = useState('');
@@ -59,7 +60,7 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
 
   const changeStatus = async (request: AdminCampaignRequestDto, status: ParticipantStatus) => {
     setBusyId(request.id);
-    setError(null);
+    setActionError(null);
     const parsedCompleted =
       completedQuantity.trim() !== '' && /^\d+$/.test(completedQuantity.trim())
         ? Number(completedQuantity.trim())
@@ -86,7 +87,7 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
       setFailedQuantity('');
     } catch (err) {
       // 409: khách vừa hủy hoặc admin khác vừa đổi; tải lại để thấy trạng thái mới.
-      setError(getAdminErrorMessage(err, 'Không thể đổi trạng thái yêu cầu.'));
+      setActionError(getAdminErrorMessage(err, 'Không thể đổi trạng thái yêu cầu.'));
     } finally {
       setBusyId(null);
       setReloadKey((key) => key + 1);
@@ -140,15 +141,17 @@ export function AdminChungSucRequestsModal({ campaign, onClose }: Props) {
         </div>
       )}
 
-      {error && (
-        <div className="mt-3">
-          <AdminError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
-        </div>
+      {actionError && (
+        <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+          {actionError}
+        </p>
       )}
 
       <div className="mt-4">
         {loading ? (
           <AdminLoading />
+        ) : error ? (
+          <AdminError message={error} onRetry={() => setReloadKey((key) => key + 1)} />
         ) : requests.length === 0 ? (
           <AdminEmpty title="Chưa có yêu cầu" />
         ) : (

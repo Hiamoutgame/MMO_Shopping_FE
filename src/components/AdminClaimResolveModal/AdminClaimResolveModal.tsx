@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminInventoryApi } from '../../common/apis/adminApi';
 import { warrantyApi } from '../../common/apis/warrantyApi';
 import { getAdminErrorMessage } from '../../common/libs/adminForm';
-import { formatDateTime } from '../../common/libs/formatter';
+import { formatDateTime, formatShortId } from '../../common/libs/formatter';
 import { labelOf, WARRANTY_STATUS_LABELS } from '../../common/libs/labels';
 import type { AdminInventoryItemDto } from '../../common/models/admin';
 import type {
@@ -12,6 +12,7 @@ import type {
 import { AdminModal } from '../AdminModal/AdminModal';
 import { AdminDetailGrid } from '../AdminForm/AdminForm';
 import { Button } from '../Button/Button';
+import { ShortId } from '../ShortId/ShortId';
 import { StatusBadge } from '../StatusBadge/StatusBadge';
 
 export interface AdminClaimResolveModalProps {
@@ -118,11 +119,11 @@ function AdminClaimResolveBody({
   return (
     <AdminModal
       open
-      title={`Chi tiết khiếu nại ${claim.id.slice(0, 8)}`}
+      title={`Chi tiết khiếu nại ${formatShortId(claim.id)}`}
       description={
         claim.customerEmail
           ? `Khách: ${claim.customerName || '-'} (${claim.customerEmail})`
-          : `Account ID: ${claim.accountId}`
+          : `Account ID: ${formatShortId(claim.accountId)}`
       }
       onClose={() => {
         if (!submitting) onClose();
@@ -130,8 +131,9 @@ function AdminClaimResolveBody({
     >
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#07080D] p-4">
-          <div className="text-xs text-[#94A3B8]">
-            ID sản phẩm trong đơn: <span className="font-mono text-white">{claim.orderItemId}</span>
+          <div className="flex items-center gap-1.5 text-xs text-[#94A3B8]">
+            <span>ID sản phẩm trong đơn:</span>
+            <ShortId value={claim.orderItemId} className="text-white" />
           </div>
           <StatusBadge
             tone={
@@ -151,11 +153,11 @@ function AdminClaimResolveBody({
 
         <AdminDetailGrid
           items={[
-            { label: 'ID khiếu nại', value: claim.id },
-            { label: 'ID tài khoản', value: claim.accountId },
-            { label: 'ID sản phẩm trong đơn', value: claim.orderItemId },
-            { label: 'Kho gốc', value: claim.originalInventoryItemId },
-            { label: 'Kho thay thế', value: claim.replacementInventoryItemId },
+            { label: 'ID khiếu nại', value: <ShortId value={claim.id} /> },
+            { label: 'ID tài khoản', value: <ShortId value={claim.accountId} /> },
+            { label: 'ID sản phẩm trong đơn', value: <ShortId value={claim.orderItemId} /> },
+            { label: 'Kho gốc', value: <ShortId value={claim.originalInventoryItemId} /> },
+            { label: 'Kho thay thế', value: <ShortId value={claim.replacementInventoryItemId} /> },
             { label: 'Ghi chú Admin', value: claim.adminNote },
             { label: 'Tạo lúc', value: formatDateTime(claim.createdAt) },
             { label: 'Xử lý lúc', value: claim.resolvedAt ? formatDateTime(claim.resolvedAt) : null },
@@ -282,8 +284,9 @@ function AdminClaimResolveBody({
                               : 'border-white/10 text-[#CBD5E1]'
                           }`}
                         >
-                          <span className="font-mono font-bold">
-                            {stock.id.slice(0, 8)}...{niche}
+                          <span className="font-mono font-bold" title={stock.id}>
+                            {formatShortId(stock.id)}
+                            {niche}
                             {followers}
                           </span>
                           <span className="text-emerald-300">AVAILABLE</span>
@@ -323,7 +326,7 @@ function AdminClaimResolveBody({
                     ? 'Duyệt khiếu nại (APPROVED)'
                     : action === 'REJECT'
                       ? `Từ chối khiếu nại (REJECTED) — ${rejectionReason.trim()}`
-                      : `Cấp lại inventory ${selectedStock?.id.slice(0, 8)}... (FULFILLED)`}
+                      : `Cấp lại inventory ${selectedStock ? formatShortId(selectedStock.id) : '-'} (FULFILLED)`}
                 </p>
                 <div className="flex justify-end gap-2">
                   <Button

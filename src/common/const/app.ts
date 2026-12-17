@@ -1,3 +1,5 @@
+import { useMockApi } from './mock';
+
 export const APP_CONSTANTS = {
   PAGE_SIZE: 12,
   STORAGE_KEYS: {
@@ -24,6 +26,7 @@ export const APP_CONSTANTS = {
     TICKET_DETAIL: '/tickets/:ticketId',
     FAVORITES: '/favorites',
     ACCOUNT: '/account',
+    PARTNER_API: '/account/api',
     CASHBACK: '/cashback',
     POLICY: '/policy',
     CONTACT: '/contact',
@@ -34,5 +37,5 @@ export const APP_CONSTANTS = {
 } as const;
 
 export const FEATURE_FLAGS = {
-  CASHBACK: import.meta.env.VITE_ENABLE_CASHBACK === 'true',
+  CASHBACK: useMockApi || import.meta.env.VITE_ENABLE_CASHBACK === 'true',
 } as const;

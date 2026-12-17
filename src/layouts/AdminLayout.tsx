@@ -1,4 +1,5 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { ChartPieSlice, Storefront, Headset, Gear, CaretDown, SquaresFour, Wallet } from '@phosphor-icons/react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { identityApi } from '../common/apis/identityApi';
@@ -8,31 +9,18 @@ import { Button } from '../components/Button/Button';
 import { cn } from '../common/libs/cn';
 import { APP_CONSTANTS } from '../common/const/app';
 
-interface AdminNavItem {
-  label: string;
-  path: string;
-  showPendingBadge?: boolean;
-}
-
-const ADMIN_NAV: AdminNavItem[] = [
-  { label: 'Tổng quan', path: '/admin' },
-  { label: 'Tài khoản', path: '/admin/accounts' },
-  { label: 'Sản phẩm', path: '/admin/catalog' },
-  { label: 'Kho hàng', path: '/admin/inventory' },
-  { label: 'Đơn hàng', path: '/admin/orders' },
-  { label: 'Khiếu nại', path: '/admin/claims', showPendingBadge: true },
-  { label: 'Yêu cầu hỗ trợ', path: '/admin/tickets' },
-  { label: 'Mã giảm giá', path: '/admin/vouchers' },
-  { label: 'Mùa / Sự kiện', path: '/admin/seasons' },
-  { label: 'Gói sản phẩm', path: '/admin/packages' },
-  { label: 'Nhập hàng & Vốn', path: '/admin/purchase' },
-  { label: 'Lợi nhuận', path: '/admin/profit' },
-  { label: 'Bán thử', path: '/admin/test-campaigns' },
-  { label: 'Buff tương tác', path: '/admin/buff' },
-  { label: 'Tài chính', path: '/admin/finance' },
-  { label: 'Kết nối công cụ', path: '/admin/integrations' },
-  { label: 'Nhật ký hoạt động', path: '/admin/activity-logs' },
-  { label: 'Nhật ký quản trị', path: '/admin/audit-logs' },
+const groups = [
+  { label: 'Kinh doanh', icon: Storefront, items: [
+    ['inventory', 'Kho hàng'], ['orders', 'Đơn hàng'], ['profit', 'Lợi nhuận'],
+    ['vouchers', 'Mã giảm giá'], ['buff', 'Buff tương tác'],
+  ] },
+  { label: 'Khách hàng', icon: Headset, items: [
+    ['accounts', 'Tài khoản'], ['claims', 'Khiếu nại'], ['tickets', 'Yêu cầu hỗ trợ'],
+  ] },
+  { label: 'Tài chính', icon: Wallet, items: [['purchase', 'Nhập hàng & giá vốn'], ['finance', 'Quản lý giao dịch']] },
+  { label: 'Hệ thống', icon: Gear, items: [
+    ['integrations', 'Kết nối công cụ'], ['activity-logs', 'Nhật ký hoạt động'], ['audit-logs', 'Nhật ký quản trị'],
+  ] },
 ];
 
 export interface AdminLayoutProps {
@@ -40,6 +28,9 @@ export interface AdminLayoutProps {
 }
 
 export function AdminLayout({ children }: AdminLayoutProps) {
+  const section = useLocation().pathname.split('/')[2];
+  const active = groups.find(group => group.items.some(([id]) => id === section));
+  const current = active?.items.find(([id]) => id === section)?.[1];
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
@@ -77,43 +68,44 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   };
 
   const sidebar = (
-    <aside className="flex h-full w-60 flex-col border-r border-white/10 bg-[#0B1020CC]">
+    <aside className="flex h-full w-64 flex-col border-r border-white/10 bg-[#0C1220]">
       <div className="flex h-16 items-center gap-2 border-b border-white/10 px-5">
-        <div className="h-8 w-8 rounded-[10px] bg-gradient-to-r from-[#0EA5FF] to-[#7C3DFF]" />
+        <div className="grid h-9 w-9 place-items-center rounded-[10px] bg-gradient-to-r from-[#0EA5FF] to-[#7C3DFF]"><ChartPieSlice size={22} weight="fill" /></div>
         <div className="flex flex-col leading-none">
           <span className="font-mono text-[11px] font-extrabold uppercase tracking-[1.4px] text-[#F8FAFC]">
             Admin
           </span>
-          <span className="text-[10px] text-[#566079]">MMO Shopping</span>
+          <span className="text-[10px] text-slate-400">MMO Shopping</span>
         </div>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        <ul className="flex flex-col gap-1">
-          {ADMIN_NAV.map((item) => (
-            <li key={item.path}>
-              <NavLink
-                to={item.path}
-                end={item.path === '/admin'}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center justify-between rounded-[10px] px-3 py-2 text-[13px] transition-colors',
-                    isActive
-                      ? 'bg-[#162033CC] font-bold text-[#F8FAFC]'
-                      : 'font-medium text-[#94A3B8] hover:bg-white/5 hover:text-[#DCE4F8]'
-                  )
-                }
-              >
-                <span>{item.label}</span>
-                {item.showPendingBadge && pendingClaimsCount > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
-                    {pendingClaimsCount}
-                  </span>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Quản trị" key={section} className="flex-1 space-y-2 overflow-y-auto p-3">
+        <NavLink end to="/admin" onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-300 hover:bg-white/5 aria-[current=page]:bg-sky-400/10 aria-[current=page]:text-sky-300">
+          <SquaresFour size={19} /> Tổng quan
+        </NavLink>
+        {groups.map(({ label, icon: Icon, items }) => (
+          <details key={label} open={active ? active.label === label : label === 'Kinh doanh'} className="group">
+            <summary className={cn('flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold hover:bg-white/5',
+              active?.label === label ? 'text-sky-300' : 'text-slate-300')}>
+              <Icon size={19} /> {label}
+              {label === 'Khách hàng' && pendingClaimsCount > 0 && (
+                <span className="rounded-full bg-amber-400/10 px-2 text-xs text-amber-300 group-open:hidden">{pendingClaimsCount}</span>
+              )}
+              <CaretDown className="ml-auto transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="ml-5 space-y-1 border-l border-white/10 pl-3">
+              {items.map(([id, title]) => (
+                <NavLink key={id} to={'/admin/' + id} onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-[13px] font-semibold text-slate-400 hover:bg-white/5 hover:text-white aria-[current=page]:bg-sky-400/10 aria-[current=page]:text-sky-300">
+                  {title}
+                  {id === 'claims' && pendingClaimsCount > 0 && (
+                    <span className="rounded-full bg-amber-400/10 px-2 text-xs text-amber-300">{pendingClaimsCount}</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </details>
+        ))}
       </nav>
       <div className="border-t border-white/10 p-4">
         <div className="mb-3 truncate text-[12px] font-medium text-[#DCE4F8]">
@@ -129,7 +121,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="flex min-h-screen bg-[#07080D] text-white">
       {/* Desktop sidebar */}
-      <div className="hidden lg:block lg:shrink-0">{sidebar}</div>
+      <div className="sticky top-0 hidden h-dvh lg:block lg:shrink-0">{sidebar}</div>
 
       {/* Mobile drawer */}
       {mobileOpen && (
@@ -152,9 +144,11 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           >
             Trình đơn
           </button>
-          <span className="hidden font-mono text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#566079] lg:block">
-            Quản trị hệ thống
-          </span>
+          <div className="flex items-center gap-3 text-sm text-slate-400">
+            <span className="hidden sm:inline">{active?.label ?? 'Quản trị'} /</span>
+            <strong className="text-slate-100">{current ?? 'Tổng quan'}</strong>
+          </div>
+          <NavLink to={APP_CONSTANTS.ROUTES.PRODUCTS} className="hidden text-sm font-semibold text-sky-300 sm:block">Xem cửa hàng ↗</NavLink>
         </header>
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6">{children}</main>
       </div>

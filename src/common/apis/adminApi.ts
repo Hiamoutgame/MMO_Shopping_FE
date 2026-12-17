@@ -31,21 +31,39 @@ import type {
   AuditLogDto,
   AuditLogQuery,
   CreateAccountRequest,
-  CreateCategoryRequest,
+  CreateInventoryImportPresetRequest,
   CreateInventoryItemRequest,
   CreateProductRequest,
   CreateVariantRequest,
   CreateVoucherRequest,
   DashboardOverviewDto,
+  InventoryBulkImportRequest,
+  InventoryBulkImportResponse,
+  InventoryImportPreset,
+  InventoryImportPresetQuery,
+  InventoryImportPreviewRequest,
+  InventoryImportPreviewResponse,
   OrderStatus,
   ReportSummaryDto,
   UpdateAccountRequest,
-  UpdateCategoryRequest,
+  UpdateInventoryImportPresetRequest,
   UpdateInventoryItemRequest,
   UpdateProductRequest,
   UpdateVariantRequest,
   UpdateVoucherRequest,
 } from '../models/admin';
+import type {
+  AdminPartnerAccessDto,
+  AdminPartnerAccessQuery,
+  AdminPartnerKeyDto,
+  AdminPartnerKeysQuery,
+  AdminPartnerLogsQuery,
+  AdminPartnerReportDto,
+  AdminPartnerReportQuery,
+  PartnerRequestLogDto,
+  RevokePartnerKeyRequest,
+  UpdatePartnerAccessRequest,
+} from '../models/partner';
 import type { PaginatedResponse } from '../models/common';
 
 function toParams(query: object): Record<string, string | number | boolean> {
@@ -135,6 +153,14 @@ export const adminIdentityApi = {
 // ---------------------------------------------------------------------------
 
 export const adminCatalogApi = {
+  uploadImage(file: File): Promise<{ url: string }> {
+    const data = new FormData();
+    data.append('file', file);
+    return httpClient.post(API_PATHS.ADMIN.PRODUCT_IMAGES, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
   categories(query: AdminCategoryQuery = {}): Promise<PaginatedResponse<AdminCategoryDto>> {
     return httpClient.get<PaginatedResponse<AdminCategoryDto>>(API_PATHS.ADMIN.CATEGORIES, {
       params: toParams(query),
@@ -143,24 +169,6 @@ export const adminCatalogApi = {
 
   category(id: string): Promise<{ category: AdminCategoryDto }> {
     return httpClient.get<{ category: AdminCategoryDto }>(API_PATHS.ADMIN.CATEGORY_DETAIL(id));
-  },
-
-  createCategory(payload: CreateCategoryRequest): Promise<{ category: AdminCategoryDto }> {
-    return httpClient.post<{ category: AdminCategoryDto }>(
-      API_PATHS.ADMIN.CATEGORIES,
-      payload,
-    );
-  },
-
-  updateCategory(id: string, payload: UpdateCategoryRequest): Promise<{ category: AdminCategoryDto }> {
-    return httpClient.patch<{ category: AdminCategoryDto }>(
-      API_PATHS.ADMIN.CATEGORY_DETAIL(id),
-      payload,
-    );
-  },
-
-  deleteCategory(id: string): Promise<{ deletedAt: string }> {
-    return httpClient.delete<{ deletedAt: string }>(API_PATHS.ADMIN.CATEGORY_DETAIL(id));
   },
 
   products(query: AdminProductQuery = {}): Promise<PaginatedResponse<AdminProductDto>> {
@@ -235,6 +243,56 @@ export const adminInventoryApi = {
       API_PATHS.ADMIN.INVENTORY_ITEM_DETAIL(id),
       payload,
     );
+  },
+
+  importPresets(
+    query: InventoryImportPresetQuery = {},
+  ): Promise<PaginatedResponse<InventoryImportPreset>> {
+    return httpClient.get<PaginatedResponse<InventoryImportPreset>>(
+      API_PATHS.ADMIN.INVENTORY_IMPORT_PRESETS,
+      { params: toParams(query) },
+    );
+  },
+
+  createImportPreset(
+    payload: CreateInventoryImportPresetRequest,
+  ): Promise<{ preset: InventoryImportPreset }> {
+    return httpClient.post<{ preset: InventoryImportPreset }>(
+      API_PATHS.ADMIN.INVENTORY_IMPORT_PRESETS,
+      payload,
+    );
+  },
+
+  updateImportPreset(
+    id: string,
+    payload: UpdateInventoryImportPresetRequest,
+  ): Promise<{ preset: InventoryImportPreset }> {
+    return httpClient.patch<{ preset: InventoryImportPreset }>(
+      API_PATHS.ADMIN.INVENTORY_IMPORT_PRESET_DETAIL(id),
+      payload,
+    );
+  },
+
+  deleteImportPreset(id: string): Promise<{ deleted: boolean }> {
+    return httpClient.delete<{ deleted: boolean }>(
+      API_PATHS.ADMIN.INVENTORY_IMPORT_PRESET_DETAIL(id),
+    );
+  },
+
+  previewImport(payload: InventoryImportPreviewRequest): Promise<InventoryImportPreviewResponse> {
+    return httpClient.post<InventoryImportPreviewResponse>(
+      API_PATHS.ADMIN.INVENTORY_IMPORT_PREVIEW,
+      payload,
+    );
+  },
+
+  bulkImport(
+    payload: InventoryBulkImportRequest,
+    idempotencyKey: string,
+  ): Promise<InventoryBulkImportResponse> {
+    return httpClient.post<InventoryBulkImportResponse>(API_PATHS.ADMIN.INVENTORY_IMPORT, payload, {
+      idempotencyKey,
+    });
   },
 };
 
@@ -374,12 +432,61 @@ export const adminFinanceApi = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Partner API V1 Oversight
+// ---------------------------------------------------------------------------
+
+export const adminPartnerApi = {
+  partners(query: AdminPartnerAccessQuery = {}): Promise<PaginatedResponse<AdminPartnerAccessDto>> {
+    return httpClient.get<PaginatedResponse<AdminPartnerAccessDto>>(API_PATHS.ADMIN.PARTNERS, {
+      params: toParams(query),
+    });
+  },
+
+  updateAccess(
+    accountId: string,
+    payload: UpdatePartnerAccessRequest,
+  ): Promise<{ access: AdminPartnerAccessDto }> {
+    return httpClient.request<{ access: AdminPartnerAccessDto }>({
+      method: 'PUT',
+      url: API_PATHS.ADMIN.PARTNER_ACCESS(accountId),
+      data: payload,
+    });
+  },
+
+  keys(query: AdminPartnerKeysQuery = {}): Promise<PaginatedResponse<AdminPartnerKeyDto>> {
+    return httpClient.get<PaginatedResponse<AdminPartnerKeyDto>>(API_PATHS.ADMIN.PARTNER_KEYS, {
+      params: toParams(query),
+    });
+  },
+
+  revokeKey(
+    id: string,
+    payload: RevokePartnerKeyRequest = {},
+  ): Promise<{ key: AdminPartnerKeyDto }> {
+    return httpClient.post<{ key: AdminPartnerKeyDto }>(
+      API_PATHS.ADMIN.PARTNER_KEY_REVOKE(id),
+      toParams(payload),
+    );
+  },
+
+  logs(query: AdminPartnerLogsQuery = {}): Promise<PaginatedResponse<PartnerRequestLogDto>> {
+    return httpClient.get<PaginatedResponse<PartnerRequestLogDto>>(API_PATHS.ADMIN.PARTNER_LOGS, {
+      params: toParams(query),
+    });
+  },
+
+  report(query: AdminPartnerReportQuery = {}): Promise<AdminPartnerReportDto> {
+    return httpClient.get<AdminPartnerReportDto>(API_PATHS.ADMIN.PARTNER_REPORT, {
+      params: toParams(query),
+    });
+  },
+};
+
 export {
   adminSupportApi,
   adminIntegrationApi,
   adminCouponApi,
-  adminSeasonApi,
-  adminPackageApi,
   adminPurchaseApi,
   adminAnalyticsApi,
 } from './adminExtendedApi';

@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  adminCatalogApi,
-  adminPurchaseApi,
-  adminSeasonApi,
-} from '../../common/apis/adminApi';
+import { adminCatalogApi, adminInventoryApi, adminPurchaseApi } from '../../common/apis/adminApi';
 import {
   fromDateTimeLocal,
   getAdminErrorMessage,
@@ -15,8 +11,8 @@ import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
 import type {
   AdminProductDto,
   CostTier,
+  InventoryImportPreset,
   PurchaseBatch,
-  Season,
 } from '../../common/models/admin';
 import {
   AdminDetailGrid,
@@ -28,20 +24,25 @@ import { AdminModal } from '../../components/AdminModal/AdminModal';
 import { AdminEmpty, AdminError, AdminLoading } from '../../components/AdminState/AdminState';
 import { Button } from '../../components/Button/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { InventoryBulkImportModal } from '../../components/InventoryBulkImportModal/InventoryBulkImportModal';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
-type PurchaseTab = 'batches' | 'tiers';
+type PurchaseTab = 'import' | 'batches' | 'tiers';
 
 export default function AdminPurchasePage() {
-  const [tab, setTab] = useState<PurchaseTab>('batches');
+  const [tab, setTab] = useState<PurchaseTab>('import');
   const [batches, setBatches] = useState<PurchaseBatch[]>([]);
   const [tiers, setTiers] = useState<CostTier[]>([]);
+  const [presets, setPresets] = useState<InventoryImportPreset[]>([]);
   const [products, setProducts] = useState<AdminProductDto[]>([]);
-  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [importPresetId, setImportPresetId] = useState<string | undefined>(undefined);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [deletingPreset, setDeletingPreset] = useState<InventoryImportPreset | null>(null);
 
   const [filterProductId, setFilterProductId] = useState('');
-  const [filterSeasonId, setFilterSeasonId] = useState('');
 
   const { loading, setLoading, error, setError, reloadKey, beginRequest, reload } =
     useAdminRequestState();
@@ -51,6 +52,7 @@ export default function AdminPurchasePage() {
   const [calcQuantity, setCalcQuantity] = useState('10');
   const [calcResult, setCalcResult] = useState<string | null>(null);
   const [avgCostResult, setAvgCostResult] = useState<string | null>(null);
+  const [calcError, setCalcError] = useState<string | null>(null);
   const [calculating, setCalculating] = useState(false);
 
   // Batch modal
@@ -58,7 +60,6 @@ export default function AdminPurchasePage() {
   const [selectedBatch, setSelectedBatch] = useState<PurchaseBatch | null>(null);
   const [batchForm, setBatchForm] = useState({
     productId: '',
-    seasonId: '',
     batchNumber: '',
     quantity: '10',
     costPerUnit: '',
@@ -86,17 +87,17 @@ export default function AdminPurchasePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      adminCatalogApi.products({ page: 1, pageSize: 100 }).catch(() => ({ items: [] as AdminProductDto[] })),
-      adminSeasonApi.list().catch(() => [] as Season[]),
-    ]).then(([prodRes, seasonRes]) => {
-      if (cancelled) return;
-      setProducts(prodRes.items);
-      setSeasons(Array.isArray(seasonRes) ? seasonRes : []);
-      if (prodRes.items[0]) {
-        setCalcProductId((cur) => cur || prodRes.items[0].id);
-      }
-    });
+    adminCatalogApi
+      .products({ page: 1, pageSize: 100 })
+      .catch(() => ({ items: [] as AdminProductDto[] }))
+      .then((prodRes) => {
+        if (cancelled) return;
+        const filtered = prodRes.items.filter((p) => !p.slug.startsWith('buff-'));
+        setProducts(filtered);
+        if (filtered[0]) {
+          setCalcProductId((cur) => cur || filtered[0].id);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -104,11 +105,31 @@ export default function AdminPurchasePage() {
 
   useEffect(() => {
     let cancelled = false;
+    if (tab === 'import') {
+      adminInventoryApi
+        .importPresets({ page: 1, pageSize: 50 })
+        .then((res) => {
+          if (cancelled) return;
+          setPresets(res.items);
+          setError(null);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(getAdminErrorMessage(err, 'Không thể tải danh sách Preset nguồn hàng.'));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const req =
       tab === 'batches'
         ? adminPurchaseApi.batches({
             productId: filterProductId || undefined,
-            seasonId: filterSeasonId || undefined,
           })
         : adminPurchaseApi.costTiers({ productId: filterProductId || undefined });
 
@@ -131,15 +152,15 @@ export default function AdminPurchasePage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, filterProductId, filterSeasonId, reloadKey, setError, setLoading]);
+  }, [tab, filterProductId, reloadKey, setError, setLoading]);
 
-  const productName = (id: string) => products.find((p) => p.id === id)?.name || id;
+  const productName = (id: string) => products.find((p) => p.id === id)?.name;
 
   const runCostTools = async () => {
     const qty = Number(calcQuantity);
     if (!calcProductId || !Number.isInteger(qty) || qty < 1) return;
     setCalculating(true);
-    setError(null);
+    setCalcError(null);
     try {
       const [calc, avg] = await Promise.all([
         adminPurchaseApi.calculateCost({ productId: calcProductId, quantity: qty }),
@@ -148,7 +169,7 @@ export default function AdminPurchasePage() {
       setCalcResult(calc.cost);
       setAvgCostResult(avg.averageCost);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể tính giá vốn.'));
+      setCalcError(getAdminErrorMessage(err, 'Không thể tính giá vốn.'));
     } finally {
       setCalculating(false);
     }
@@ -160,7 +181,6 @@ export default function AdminPurchasePage() {
     if (mode === 'create' || !batch) {
       setBatchForm({
         productId: products[0]?.id ?? '',
-        seasonId: '',
         batchNumber: '',
         quantity: '10',
         costPerUnit: '',
@@ -171,7 +191,6 @@ export default function AdminPurchasePage() {
     } else {
       setBatchForm({
         productId: batch.productId,
-        seasonId: batch.seasonId || '',
         batchNumber: batch.batchNumber,
         quantity: String(batch.quantity),
         costPerUnit: String(batch.costPerUnit),
@@ -207,7 +226,6 @@ export default function AdminPurchasePage() {
           quantity: qty,
           costPerUnit: batchForm.costPerUnit.trim(),
           purchaseDate: fromDateTimeLocal(batchForm.purchaseDate) || new Date().toISOString(),
-          seasonId: optionalString(batchForm.seasonId),
           supplier: optionalString(batchForm.supplier),
           notes: optionalString(batchForm.notes),
         });
@@ -298,7 +316,10 @@ export default function AdminPurchasePage() {
   const confirmDelete = async () => {
     setDeleteLoading(true);
     try {
-      if (deletingBatch) {
+      if (deletingPreset) {
+        await adminInventoryApi.deleteImportPreset(deletingPreset.id);
+        setDeletingPreset(null);
+      } else if (deletingBatch) {
         await adminPurchaseApi.removeBatch(deletingBatch.id);
         setDeletingBatch(null);
       } else if (deletingTier) {
@@ -317,21 +338,46 @@ export default function AdminPurchasePage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Nhập hàng &amp; Giá vốn</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Nhập hàng TikTok &amp; Giá vốn</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Quản lý lô nhập, bậc giá vốn và công cụ ước tính giá vốn.
+            Import tài khoản TikTok từ tệp .txt / .xlsx, quản lý Preset nguồn hàng, lô nhập và bậc giá vốn.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            onClick={() =>
-              tab === 'batches' ? void openBatch(null, 'create') : void openTier(null, 'create')
-            }
+            onClick={() => {
+              if (tab === 'import') {
+                setImportPresetId(undefined);
+                setBulkImportOpen(true);
+              } else if (tab === 'batches') {
+                void openBatch(null, 'create');
+              } else {
+                void openTier(null, 'create');
+              }
+            }}
           >
-            {tab === 'batches' ? 'Tạo lô nhập' : 'Thêm bậc giá vốn'}
+            {tab === 'import'
+              ? 'Import tài khoản TikTok (.txt / .xlsx)'
+              : tab === 'batches'
+                ? 'Tạo lô nhập'
+                : 'Thêm bậc giá vốn'}
           </Button>
           <div className="flex gap-1 rounded-[10px] border border-white/10 bg-[#0B1020] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                beginRequest();
+                setTab('import');
+              }}
+              className={
+                tab === 'import'
+                  ? 'rounded-[8px] bg-[#162033CC] px-3 py-1.5 text-[12px] font-bold text-white'
+                  : 'rounded-[8px] px-3 py-1.5 text-[12px] font-medium text-[#94A3B8]'
+              }
+            >
+              Import TikTok &amp; Preset
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -364,138 +410,157 @@ export default function AdminPurchasePage() {
         </div>
       </header>
 
-      {/* Công cụ tính giá vốn */}
-      <section className="flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4">
-        <AdminSelectField
-          label="Sản phẩm tính giá vốn"
-          value={calcProductId}
-          onChange={(e) => setCalcProductId(e.target.value)}
-          options={
-            products.length
-              ? products.map((p) => ({ label: p.name, value: p.id }))
-              : [{ label: 'Chưa có sản phẩm', value: '' }]
-          }
-          className="min-w-56 flex-1"
-        />
-        <AdminField
-          label="Số lượng"
-          type="number"
-          min={1}
-          value={calcQuantity}
-          onChange={(e) => setCalcQuantity(e.target.value)}
-          className="w-32"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={calculating || !calcProductId}
-          onClick={() => void runCostTools()}
-          className="h-9"
-        >
-          {calculating ? 'Đang tính...' : 'Tính giá vốn & TB'}
-        </Button>
-        {(calcResult !== null || avgCostResult !== null) && (
-          <div className="flex flex-wrap gap-4 rounded-xl border border-sky-400/25 bg-[#07080D] px-3.5 py-2 text-xs">
-            <span>
-              Giá vốn/đơn vị theo SL:{' '}
-              <strong className="font-mono text-sky-300">{formatCurrency(calcResult ?? 0)}</strong>
-            </span>
-            <span>
-              Giá vốn TB:{' '}
-              <strong className="font-mono text-emerald-300">
-                {formatCurrency(avgCostResult ?? 0)}
-              </strong>
-            </span>
-          </div>
-        )}
-      </section>
+      {importNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-200">
+          <span>{importNotice}</span>
+          <button
+            type="button"
+            onClick={() => setImportNotice(null)}
+            className="cursor-pointer text-xs font-bold underline"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
-      {/* Bộ lọc danh sách */}
-      <section className="flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4">
-        <AdminSelectField
-          label="Lọc theo sản phẩm"
-          value={filterProductId}
-          onChange={(e) => {
-            beginRequest();
-            setFilterProductId(e.target.value);
-          }}
-          options={[
-            { label: 'Tất cả sản phẩm', value: '' },
-            ...products.map((p) => ({ label: p.name, value: p.id })),
-          ]}
-          className="min-w-56"
-        />
-        {tab === 'batches' && (
-          <AdminSelectField
-            label="Lọc theo mùa"
-            value={filterSeasonId}
-            onChange={(e) => {
-              beginRequest();
-              setFilterSeasonId(e.target.value);
-            }}
-            options={[
-              { label: 'Tất cả mùa', value: '' },
-              ...seasons.map((s) => ({ label: s.name, value: s.id })),
-            ]}
-            className="min-w-48"
-          />
-        )}
-      </section>
+      {tab !== 'import' && (
+        <>
+          {/* Công cụ tính giá vốn */}
+          <section className="flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4">
+            <AdminSelectField
+              label="Sản phẩm TikTok tính giá vốn"
+              value={calcProductId}
+              onChange={(e) => setCalcProductId(e.target.value)}
+              options={
+                products.length
+                  ? products.map((p) => ({ label: p.name, value: p.id }))
+                  : [{ label: 'Chưa có sản phẩm TikTok', value: '' }]
+              }
+              className="min-w-56 flex-1"
+            />
+            <AdminField
+              label="Số lượng"
+              type="number"
+              min={1}
+              value={calcQuantity}
+              onChange={(e) => setCalcQuantity(e.target.value)}
+              className="w-32"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={calculating || !calcProductId}
+              onClick={() => void runCostTools()}
+              className="h-9"
+            >
+              {calculating ? 'Đang tính...' : 'Tính giá vốn & TB'}
+            </Button>
+            {(calcResult !== null || avgCostResult !== null) && (
+              <div className="flex flex-wrap gap-4 rounded-xl border border-sky-400/25 bg-[#07080D] px-3.5 py-2 text-xs">
+                <span>
+                  Giá vốn/đơn vị theo SL:{' '}
+                  <strong className="font-mono text-sky-300">{formatCurrency(calcResult ?? 0)}</strong>
+                </span>
+                <span>
+                  Giá vốn TB:{' '}
+                  <strong className="font-mono text-emerald-300">
+                    {formatCurrency(avgCostResult ?? 0)}
+                  </strong>
+                </span>
+              </div>
+            )}
+            {calcError && (
+              <p role="alert" className="w-full text-xs font-semibold text-[#FF5C5C]">
+                {calcError}
+              </p>
+            )}
+          </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
+          {/* Bộ lọc danh sách */}
+          <section className="flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4">
+            <AdminSelectField
+              label="Lọc theo sản phẩm TikTok"
+              value={filterProductId}
+              onChange={(e) => {
+                beginRequest();
+                setFilterProductId(e.target.value);
+              }}
+              options={[
+                { label: 'Tất cả sản phẩm TikTok', value: '' },
+                ...products.map((p) => ({ label: p.name, value: p.id })),
+              ]}
+              className="min-w-56"
+            />
+          </section>
+        </>
+      )}
 
       {loading ? (
         <AdminLoading />
-      ) : tab === 'batches' ? (
-        batches.length === 0 ? (
-          <AdminEmpty title="Chưa có lô nhập hàng" />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
+      ) : tab === 'import' ? (
+        presets.length === 0 ? (
+          <AdminEmpty
+            title="Chưa có Preset nguồn hàng nào"
+            description="Bấm Import tài khoản TikTok (.txt / .xlsx) để tải tệp, map cột và lưu Preset tái sử dụng."
+          />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="w-full min-w-[920px] text-left text-[13px]">
+            <table className="w-full min-w-[880px] text-left text-[13px]">
               <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Mã lô</th>
-                  <th className="px-4 py-3 font-semibold">Sản phẩm</th>
-                  <th className="px-4 py-3 text-right font-semibold">SL</th>
-                  <th className="px-4 py-3 text-right font-semibold">Giá vốn/SP</th>
-                  <th className="px-4 py-3 text-right font-semibold">Tổng vốn</th>
-                  <th className="px-4 py-3 font-semibold">Ngày nhập</th>
+                  <th className="px-4 py-3 font-semibold">ID</th>
+                  <th className="px-4 py-3 font-semibold">Tên Preset</th>
+                  <th className="px-4 py-3 font-semibold">Nguồn hàng</th>
+                  <th className="px-4 py-3 font-semibold">Định dạng</th>
+                  <th className="px-4 py-3 font-semibold">Số cột map</th>
+                  <th className="px-4 py-3 text-right font-semibold">Giá vốn mặc định</th>
+                  <th className="px-4 py-3 font-semibold">Cập nhật lúc</th>
                   <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {batches.map((b) => (
-                  <tr key={b.id} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono text-[#DCE4F8]">{b.batchNumber}</td>
-                    <td className="px-4 py-3 text-[#DCE4F8]">{productName(b.productId)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{b.quantity}</td>
-                    <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
-                      {formatCurrency(b.costPerUnit)}
+                {presets.map((preset) => (
+                  <tr key={preset.id} className="hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                      <ShortId value={preset.id} />
                     </td>
-                    <td className="px-4 py-3 text-right font-mono text-sky-300">
-                      {formatCurrency(b.totalCost)}
+                    <td className="px-4 py-3 font-bold text-[#DCE4F8]">{preset.name}</td>
+                    <td className="px-4 py-3 text-[#94A3B8]">{preset.sourceName || '-'}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-sky-300">
+                      {preset.fileType}
+                      {preset.fileType === 'TXT' && preset.config.delimiter
+                        ? ` (${preset.config.delimiter === '\t' ? 'Tab' : preset.config.delimiter})`
+                        : ''}
                     </td>
-                    <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(b.purchaseDate)}</td>
+                    <td className="px-4 py-3 font-mono text-[#DCE4F8]">
+                      {preset.config.columnMappings.length}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-amber-300">
+                      {preset.config.defaultCostPrice
+                        ? formatCurrency(preset.config.defaultCostPrice)
+                        : '-'}
+                    </td>
+                    <td className="px-4 py-3 text-[#94A3B8]">
+                      {formatDateTime(preset.updatedAt)}
+                    </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2.5">
+                      <div className="flex justify-end gap-3">
                         <button
                           type="button"
-                          onClick={() => void openBatch(b, 'detail')}
-                          className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
+                          onClick={() => {
+                            setImportPresetId(preset.id);
+                            setBulkImportOpen(true);
+                          }}
+                          className="cursor-pointer text-[12px] font-bold text-[#0EA5FF] hover:underline"
                         >
-                          Xem
+                          Dùng để Import
                         </button>
                         <button
                           type="button"
-                          onClick={() => void openBatch(b, 'edit')}
-                          className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingBatch(b)}
-                          className="text-[12px] font-bold text-[#FF5C5C] hover:underline cursor-pointer"
+                          onClick={() => setDeletingPreset(preset)}
+                          className="cursor-pointer text-[12px] font-bold text-[#FF5C5C] hover:underline"
                         >
                           Xóa
                         </button>
@@ -507,6 +572,76 @@ export default function AdminPurchasePage() {
             </table>
           </div>
         )
+      ) : tab === 'batches' ? (
+        batches.length === 0 ? (
+          <AdminEmpty title="Chưa có lô nhập hàng" />
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full min-w-[920px] text-left text-[13px]">
+              <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">ID</th>
+                  <th className="px-4 py-3 font-semibold">Mã lô</th>
+                  <th className="px-4 py-3 font-semibold">Sản phẩm</th>
+                  <th className="px-4 py-3 text-right font-semibold">SL</th>
+                  <th className="px-4 py-3 text-right font-semibold">Giá vốn/SP</th>
+                  <th className="px-4 py-3 text-right font-semibold">Tổng vốn</th>
+                  <th className="px-4 py-3 font-semibold">Ngày nhập</th>
+                  <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {batches.map((b) => {
+                  const name = productName(b.productId);
+                  return (
+                    <tr key={b.id} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                        <ShortId value={b.id} />
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#DCE4F8]">{b.batchNumber}</td>
+                      <td className="px-4 py-3 text-[#DCE4F8]">
+                        {name ?? <ShortId value={b.productId} />}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{b.quantity}</td>
+                      <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
+                        {formatCurrency(b.costPerUnit)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-sky-300">
+                        {formatCurrency(b.totalCost)}
+                      </td>
+                      <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(b.purchaseDate)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex justify-end gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => void openBatch(b, 'detail')}
+                            className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
+                          >
+                            Xem
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void openBatch(b, 'edit')}
+                            className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingBatch(b)}
+                            className="text-[12px] font-bold text-[#FF5C5C] hover:underline cursor-pointer"
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : tiers.length === 0 ? (
         <AdminEmpty title="Chưa có bậc giá vốn" />
       ) : (
@@ -514,6 +649,7 @@ export default function AdminPurchasePage() {
           <table className="w-full min-w-[760px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
+                <th className="px-4 py-3 font-semibold">ID</th>
                 <th className="px-4 py-3 font-semibold">Sản phẩm</th>
                 <th className="px-4 py-3 text-right font-semibold">Từ SL</th>
                 <th className="px-4 py-3 text-right font-semibold">Đến SL</th>
@@ -523,49 +659,57 @@ export default function AdminPurchasePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {tiers.map((t) => (
-                <tr key={t.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 text-[#DCE4F8]">{productName(t.productId)}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{t.quantityFrom}</td>
-                  <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
-                    {t.quantityTo ?? '∞'}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-sky-300">
-                    {formatCurrency(t.costPerUnit)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      tone={booleanTone(t.isActive)}
-                      label={t.isActive ? 'Đang bật' : 'Đang tắt'}
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => void openTier(t, 'detail')}
-                        className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
-                      >
-                        Xem
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void openTier(t, 'edit')}
-                        className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingTier(t)}
-                        className="text-[12px] font-bold text-[#FF5C5C] hover:underline cursor-pointer"
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {tiers.map((t) => {
+                const name = productName(t.productId);
+                return (
+                  <tr key={t.id} className="hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                      <ShortId value={t.id} />
+                    </td>
+                    <td className="px-4 py-3 text-[#DCE4F8]">
+                      {name ?? <ShortId value={t.productId} />}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[#DCE4F8]">{t.quantityFrom}</td>
+                    <td className="px-4 py-3 text-right font-mono text-[#94A3B8]">
+                      {t.quantityTo ?? '∞'}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-sky-300">
+                      {formatCurrency(t.costPerUnit)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        tone={booleanTone(t.isActive)}
+                        label={t.isActive ? 'Đang bật' : 'Đang tắt'}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => void openTier(t, 'detail')}
+                          className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
+                        >
+                          Xem
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openTier(t, 'edit')}
+                          className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingTier(t)}
+                          className="text-[12px] font-bold text-[#FF5C5C] hover:underline cursor-pointer"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -601,9 +745,12 @@ export default function AdminPurchasePage() {
         {batchModal === 'detail' && selectedBatch ? (
           <AdminDetailGrid
             items={[
-              { label: 'ID', value: selectedBatch.id },
+              { label: 'ID', value: <ShortId value={selectedBatch.id} /> },
               { label: 'Mã lô', value: selectedBatch.batchNumber },
-              { label: 'Sản phẩm', value: productName(selectedBatch.productId) },
+              {
+                label: 'Sản phẩm',
+                value: productName(selectedBatch.productId) ?? <ShortId value={selectedBatch.productId} />,
+              },
               { label: 'Số lượng', value: selectedBatch.quantity },
               { label: 'Giá vốn / SP', value: formatCurrency(selectedBatch.costPerUnit) },
               { label: 'Tổng vốn', value: formatCurrency(selectedBatch.totalCost) },
@@ -615,25 +762,14 @@ export default function AdminPurchasePage() {
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {batchModal === 'create' && (
-              <>
-                <AdminSelectField
-                  label="Sản phẩm"
-                  value={batchForm.productId}
-                  disabled={saving}
-                  onChange={(e) => setBatchForm((f) => ({ ...f, productId: e.target.value }))}
-                  options={products.map((p) => ({ label: p.name, value: p.id }))}
-                />
-                <AdminSelectField
-                  label="Mùa (tùy chọn)"
-                  value={batchForm.seasonId}
-                  disabled={saving}
-                  onChange={(e) => setBatchForm((f) => ({ ...f, seasonId: e.target.value }))}
-                  options={[
-                    { label: 'Không gắn mùa', value: '' },
-                    ...seasons.map((s) => ({ label: s.name, value: s.id })),
-                  ]}
-                />
-              </>
+              <AdminSelectField
+                className="md:col-span-2"
+                label="Sản phẩm"
+                value={batchForm.productId}
+                disabled={saving}
+                onChange={(e) => setBatchForm((f) => ({ ...f, productId: e.target.value }))}
+                options={products.map((p) => ({ label: p.name, value: p.id }))}
+              />
             )}
             <AdminField
               label="Mã lô"
@@ -663,6 +799,7 @@ export default function AdminPurchasePage() {
               onChange={(e) => setBatchForm((f) => ({ ...f, purchaseDate: e.target.value }))}
             />
             <AdminField
+              className="md:col-span-2"
               label="Nhà cung cấp (tùy chọn)"
               value={batchForm.supplier}
               disabled={saving}
@@ -709,8 +846,11 @@ export default function AdminPurchasePage() {
         {tierModal === 'detail' && selectedTier ? (
           <AdminDetailGrid
             items={[
-              { label: 'ID', value: selectedTier.id },
-              { label: 'Sản phẩm', value: productName(selectedTier.productId) },
+              { label: 'ID', value: <ShortId value={selectedTier.id} /> },
+              {
+                label: 'Sản phẩm',
+                value: productName(selectedTier.productId) ?? <ShortId value={selectedTier.productId} />,
+              },
               { label: 'Từ số lượng', value: selectedTier.quantityFrom },
               { label: 'Đến số lượng', value: selectedTier.quantityTo ?? 'Không giới hạn' },
               { label: 'Giá vốn / SP', value: formatCurrency(selectedTier.costPerUnit) },
@@ -767,19 +907,43 @@ export default function AdminPurchasePage() {
       </AdminModal>
 
       <ConfirmDialog
-        open={deletingBatch !== null || deletingTier !== null}
-        title={deletingBatch ? 'Xóa lô nhập hàng' : 'Xóa bậc giá vốn'}
+        open={deletingBatch !== null || deletingTier !== null || deletingPreset !== null}
+        title={
+          deletingPreset
+            ? 'Xóa Preset nguồn hàng'
+            : deletingBatch
+              ? 'Xóa lô nhập hàng'
+              : 'Xóa bậc giá vốn'
+        }
         description={
-          deletingBatch
-            ? `Xác nhận xóa lô ${deletingBatch.batchNumber}?`
-            : `Xác nhận xóa bậc giá vốn này?`
+          deletingPreset
+            ? `Xác nhận xóa preset "${deletingPreset.name}"?`
+            : deletingBatch
+              ? `Xác nhận xóa lô ${deletingBatch.batchNumber}?`
+              : `Xác nhận xóa bậc giá vốn này?`
         }
         confirmLabel="Xóa"
         loading={deleteLoading}
         onConfirm={() => void confirmDelete()}
         onCancel={() => {
+          setDeletingPreset(null);
           setDeletingBatch(null);
           setDeletingTier(null);
+        }}
+      />
+
+      <InventoryBulkImportModal
+        open={bulkImportOpen}
+        onClose={() => {
+          setBulkImportOpen(false);
+          setImportPresetId(undefined);
+        }}
+        products={products}
+        defaultProductId={filterProductId || products[0]?.id}
+        defaultPresetId={importPresetId}
+        onImported={(res) => {
+          setImportNotice(`Đã nhập thành công ${res.importedCount} tài khoản TikTok vào kho.`);
+          reload();
         }}
       />
     </div>
