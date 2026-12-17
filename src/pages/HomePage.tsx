@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { APP_CONSTANTS } from '../common/const/app';
 import { catalogApi } from '../common/apis/catalogApi';
-import { mapProductDto } from '../common/mapping/catalog';
+import { mapListingDto } from '../common/mapping/catalog';
 import type { Product } from '../common/models/product';
 import { formatCurrency } from '../common/libs/formatter';
 import { getCatalogCategoryLabel, getProductStatusLabel } from '../common/libs/productCatalog';
@@ -50,9 +50,9 @@ export default function HomePage() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await catalogApi.listProducts({ page: 1, pageSize: 4 });
+        const result = await catalogApi.listListings({ page: 1, pageSize: 4, sort: 'newest' });
         if (!cancelled) {
-          setFeaturedProducts(result.items.map(mapProductDto));
+          setFeaturedProducts(result.items.map(mapListingDto));
         }
       } catch {
         if (!cancelled) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { generatePath, useNavigate } from 'react-router-dom';
+import { generatePath, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowCounterClockwise,
   Funnel,
@@ -7,9 +7,9 @@ import {
   Storefront,
 } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
-import { mapProductDto } from '../common/mapping/catalog';
-import type { CategoryDto } from '../common/models/catalog';
-import type { AccountAvailability, Product } from '../common/models/product';
+import { mapListingDto } from '../common/mapping/catalog';
+import type { CategoryDto, ListingSort, ProductListItemDto } from '../common/models/catalog';
+import type { Product } from '../common/models/product';
 import {
   getCatalogCategoryLabel,
   getProductStatusLabel,
@@ -20,6 +20,7 @@ import { loginPathFor } from '../common/libs/returnTo';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { useFavoritesStore } from '../common/stores/useFavoritesStore';
 import { useAddToCart } from '../hooks/useAddToCart';
+import { useDebounce } from '../hooks/useDebounce';
 import { CartNotice } from '../components/CartNotice/CartNotice';
 import { CatalogProductCard } from '../components/ProductCard/CatalogProductCard';
 import { Button } from '../components/Button/Button';
@@ -27,15 +28,12 @@ import { Pagination } from '../components/Pagination/Pagination';
 import { cn } from '../common/libs/cn';
 
 const PAGE_SIZE = 12;
-const ALL_CATEGORY = 'all';
+const ALL_VALUE = 'all';
 
-type AvailabilityFilter = 'ALL' | AccountAvailability;
-
-const AVAILABILITY_OPTIONS: Array<{ key: AvailabilityFilter; label: string }> = [
-  { key: 'ALL', label: 'Tất cả trạng thái' },
-  { key: 'AVAILABLE', label: 'Còn hàng' },
-  { key: 'RESERVED', label: 'Đang giữ' },
-  { key: 'SOLD', label: 'Đã bán' },
+const SORT_OPTIONS: Array<{ key: ListingSort; label: string }> = [
+  { key: 'newest', label: 'Mới nhất' },
+  { key: 'price_asc', label: 'Giá thấp đến cao' },
+  { key: 'price_desc', label: 'Giá cao đến thấp' },
 ];
 
 const FOLLOWER_PRESETS: Array<{ key: string; label: string; min: number }> = [
@@ -47,21 +45,25 @@ const FOLLOWER_PRESETS: Array<{ key: string; label: string; min: number }> = [
 ];
 
 export default function ProductsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedWarehouse = searchParams.get('productId') || ALL_VALUE;
+
   const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORY);
+  const [warehouses, setWarehouses] = useState<ProductListItemDto[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>(ALL_VALUE);
   const [filterSearch, setFilterSearch] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const debouncedSearch = useDebounce(filterSearch, 300);
+  const [sort, setSort] = useState<ListingSort>('newest');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [minFollowerKey, setMinFollowerKey] = useState('all');
-  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>('ALL');
   const [showFilters, setShowFilters] = useState(false);
 
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
-  const [products, setProducts] = useState<Product[]>([]);
+  const [listings, setListings] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const forceNextFetchRef = useRef(false);
@@ -82,13 +84,14 @@ export default function ProductsPage() {
   }, [isAuthenticated, ensureFavoritesLoaded]);
 
   const handleToggleFavorite = async (product: Product) => {
+    const targetProductId = product.productId ?? product.id;
     if (!isAuthenticated) {
       navigate(loginPathFor(APP_CONSTANTS.ROUTES.PRODUCTS));
       return;
     }
     setFavoriteError(null);
     try {
-      await toggleFavorite(product.id);
+      await toggleFavorite(targetProductId);
     } catch (err) {
       setFavoriteError(readApiError(err, 'Không thể cập nhật trạng thái yêu thích.'));
     }
@@ -96,11 +99,6 @@ export default function ProductsPage() {
 
   const handlePurchaseAction = (product: Product) => {
     if (adding) return;
-    const sellable = (product.variants ?? []).filter((variant) => variant.availableQuantity > 0);
-    if (sellable.length === 1) {
-      void addToCart(sellable[0].id, 1, product.name);
-      return;
-    }
     navigate(generatePath(APP_CONSTANTS.ROUTES.PRODUCT_DETAIL, { id: product.id }));
   };
 
@@ -108,12 +106,16 @@ export default function ProductsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await catalogApi.listCategories();
+        const [catRes, prodRes] = await Promise.all([
+          catalogApi.listCategories(),
+          catalogApi.listProducts({ page: 1, pageSize: 100 }),
+        ]);
         if (!cancelled) {
-          setCategories(result.items);
+          setCategories(catRes.items);
+          setWarehouses(prodRes.items.filter((p) => !p.slug.startsWith('buff-')));
         }
       } catch {
-        // Category filter là phụ; khi lỗi vẫn hiển thị danh sách không filter.
+        // Filter danh mục / kho là phụ; lỗi vẫn hiển thị danh sách tài khoản.
       }
     })();
     return () => {
@@ -127,19 +129,21 @@ export default function ProductsPage() {
     forceNextFetchRef.current = false;
     (async () => {
       try {
-        const result = await catalogApi.listProducts(
+        const result = await catalogApi.listListings(
           {
             page,
             pageSize: PAGE_SIZE,
-            categoryId: selectedCategory !== ALL_CATEGORY ? selectedCategory : undefined,
+            productId: selectedWarehouse !== ALL_VALUE ? selectedWarehouse : undefined,
+            categoryId: selectedCategory !== ALL_VALUE ? selectedCategory : undefined,
+            search: debouncedSearch.trim() || undefined,
             minPrice: minPrice.trim() || undefined,
             maxPrice: maxPrice.trim() || undefined,
-            inStock: availabilityFilter === 'AVAILABLE' ? true : undefined,
+            sort,
           },
-          force ? { force: true } : undefined
+          force ? { force: true } : undefined,
         );
         if (cancelled) return;
-        setProducts(result.items.map(mapProductDto));
+        setListings(result.items.map(mapListingDto));
         setTotalPages(result.totalPages);
         setError(null);
       } catch (err) {
@@ -154,65 +158,28 @@ export default function ProductsPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCategory, minPrice, maxPrice, availabilityFilter, page, reloadKey]);
-
-  const availableTags = useMemo(() => {
-    const tagSet = new Set<string>();
-    for (const product of products) {
-      for (const tag of product.tags ?? []) {
-        tagSet.add(tag);
-      }
-    }
-    return Array.from(tagSet);
-  }, [products]);
+  }, [selectedWarehouse, selectedCategory, debouncedSearch, minPrice, maxPrice, sort, page, reloadKey]);
 
   const visibleProducts = useMemo(() => {
-    const normalized = filterSearch.trim().toLowerCase();
     const minFollowers = FOLLOWER_PRESETS.find((preset) => preset.key === minFollowerKey)?.min ?? 0;
-
-    return products.filter((product) => {
-      if (normalized) {
-        const matchesSearch =
-          product.name.toLowerCase().includes(normalized) ||
-          product.description.toLowerCase().includes(normalized) ||
-          product.category.toLowerCase().includes(normalized) ||
-          (product.maskedUsername ?? '').toLowerCase().includes(normalized);
-        if (!matchesSearch) return false;
-      }
-
-      if (selectedTags.length > 0) {
-        const productTags = product.tags ?? [];
-        const hasAllTags = selectedTags.every((tag) => productTags.includes(tag));
-        if (!hasAllTags) return false;
-      }
-
-      if (minFollowers > 0 && (product.followerCount ?? 0) < minFollowers) {
-        return false;
-      }
-
-      if (availabilityFilter !== 'ALL') {
-        const status = product.availabilityStatus ?? (product.status === 'online' ? 'AVAILABLE' : 'SOLD');
-        if (status !== availabilityFilter) return false;
-      }
-
-      return true;
-    });
-  }, [products, filterSearch, selectedTags, minFollowerKey, availabilityFilter]);
+    if (minFollowers <= 0) return listings;
+    return listings.filter((product) => (product.followerCount ?? 0) >= minFollowers);
+  }, [listings, minFollowerKey]);
 
   const categoryOptions = useMemo(
     () => [
-      { key: ALL_CATEGORY, label: 'Tất cả' },
+      { key: ALL_VALUE, label: 'Tất cả' },
       ...categories.map((category) => ({ key: category.id, label: category.name })),
     ],
-    [categories]
+    [categories],
   );
 
   const activeFilterCount =
-    selectedTags.length +
+    (selectedWarehouse !== ALL_VALUE ? 1 : 0) +
     (minPrice.trim() ? 1 : 0) +
     (maxPrice.trim() ? 1 : 0) +
     (minFollowerKey !== 'all' ? 1 : 0) +
-    (availabilityFilter !== 'ALL' ? 1 : 0);
+    (sort !== 'newest' ? 1 : 0);
 
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
@@ -221,23 +188,30 @@ export default function ProductsPage() {
     setError(null);
   };
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
-    );
+  const handleWarehouseChange = (warehouseId: string) => {
+    setPage(1);
+    setLoading(true);
+    setError(null);
+    const next = new URLSearchParams(searchParams);
+    if (warehouseId === ALL_VALUE) {
+      next.delete('productId');
+    } else {
+      next.set('productId', warehouseId);
+    }
+    setSearchParams(next, { replace: true });
   };
 
   const handleResetFilter = () => {
     setFilterSearch('');
-    setSelectedCategory(ALL_CATEGORY);
-    setSelectedTags([]);
+    setSelectedCategory(ALL_VALUE);
+    setSort('newest');
     setMinPrice('');
     setMaxPrice('');
     setMinFollowerKey('all');
-    setAvailabilityFilter('ALL');
     setPage(1);
     setLoading(true);
     setError(null);
+    setSearchParams({}, { replace: true });
   };
 
   const handlePageChange = (pageNumber: number) => {
@@ -268,7 +242,7 @@ export default function ProductsPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <label className="relative">
                 <span className="sr-only">Tìm kiếm kênh</span>
                 <MagnifyingGlass
@@ -278,8 +252,11 @@ export default function ProductsPage() {
                 <input
                   type="search"
                   value={filterSearch}
-                  onChange={(event) => setFilterSearch(event.target.value)}
-                  placeholder="Tìm kênh, @username..."
+                  onChange={(event) => {
+                    setFilterSearch(event.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Tìm theo Kho hoặc chủ đề..."
                   className="h-10 w-52 rounded-full border border-white/15 bg-[#0b1224]/90 pl-9 pr-3 text-sm text-[#f1f5ff] outline-none placeholder:text-[#7c8eb5] focus:border-amber-400/60 sm:w-64"
                 />
               </label>
@@ -292,7 +269,7 @@ export default function ProductsPage() {
                   'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-bold transition-colors cursor-pointer',
                   showFilters || activeFilterCount > 0
                     ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
-                    : 'border-white/15 bg-[#0b1224]/90 text-[#d8e3ff] hover:border-white/30'
+                    : 'border-white/15 bg-[#0b1224]/90 text-[#d8e3ff] hover:border-white/30',
                 )}
               >
                 <Funnel size={16} weight="bold" />
@@ -306,26 +283,47 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          {/* Category Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            {categoryOptions.map((category) => {
-              const isActive = selectedCategory === category.key;
-              return (
-                <button
-                  key={category.key}
-                  type="button"
-                  onClick={() => handleCategoryChange(category.key)}
-                  className={cn(
-                    'rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                    isActive
-                      ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
-                      : 'border-white/10 bg-[#0b1224]/80 text-[#b4c2e0] hover:border-white/25 hover:text-white'
-                  )}
+          {/* Category Pills & Warehouse Filter */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {categoryOptions.map((category) => {
+                const isActive = selectedCategory === category.key;
+                return (
+                  <button
+                    key={category.key}
+                    type="button"
+                    onClick={() => handleCategoryChange(category.key)}
+                    className={cn(
+                      'rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                      isActive
+                        ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+                        : 'border-white/10 bg-[#0b1224]/80 text-[#b4c2e0] hover:border-white/25 hover:text-white',
+                    )}
+                  >
+                    {category.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {warehouses.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#9fb0d4]">Kho:</span>
+                <select
+                  aria-label="Lọc theo kho"
+                  value={selectedWarehouse}
+                  onChange={(e) => handleWarehouseChange(e.target.value)}
+                  className="h-9 rounded-full border border-white/15 bg-[#0b1224]/90 px-3.5 text-xs font-semibold text-[#f1f5ff] outline-none focus:border-amber-400/60"
                 >
-                  {category.label}
-                </button>
-              );
-            })}
+                  <option value={ALL_VALUE}>Tất cả kho ({warehouses.length})</option>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.totalAvailable})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Expandable Advanced Filters */}
@@ -379,7 +377,7 @@ export default function ProductsPage() {
                           'rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
                           minFollowerKey === preset.key
                             ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
-                            : 'border-white/10 bg-[#060b18]/70 text-[#b4c2e0] hover:border-white/25'
+                            : 'border-white/10 bg-[#060b18]/70 text-[#b4c2e0] hover:border-white/25',
                         )}
                       >
                         {preset.label}
@@ -388,25 +386,25 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                {/* Availability */}
+                {/* Sort */}
                 <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                    Trạng thái
+                    Sắp xếp
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {AVAILABILITY_OPTIONS.map((opt) => (
+                    {SORT_OPTIONS.map((opt) => (
                       <button
                         key={opt.key}
                         type="button"
                         onClick={() => {
-                          setAvailabilityFilter(opt.key);
+                          setSort(opt.key);
                           setPage(1);
                         }}
                         className={cn(
                           'rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                          availabilityFilter === opt.key
+                          sort === opt.key
                             ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
-                            : 'border-white/10 bg-[#060b18]/70 text-[#b4c2e0] hover:border-white/25'
+                            : 'border-white/10 bg-[#060b18]/70 text-[#b4c2e0] hover:border-white/25',
                         )}
                       >
                         {opt.label}
@@ -415,35 +413,6 @@ export default function ProductsPage() {
                   </div>
                 </div>
               </div>
-
-              {/* Tags */}
-              {availableTags.length > 0 && (
-                <div className="flex flex-col gap-1.5 border-t border-white/10 pt-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                    Đặc điểm kênh (Tags)
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {availableTags.map((tag) => {
-                      const active = selectedTags.includes(tag);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => toggleTag(tag)}
-                          className={cn(
-                            'rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
-                            active
-                              ? 'border-sky-400/60 bg-sky-400/20 text-sky-200'
-                              : 'border-white/10 bg-[#060b18]/70 text-[#b4c2e0] hover:border-white/25'
-                          )}
-                        >
-                          {tag}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               <div className="flex justify-end border-t border-white/10 pt-3">
                 <button
@@ -495,23 +464,30 @@ export default function ProductsPage() {
             )}
 
             <div className="flex flex-wrap items-stretch gap-4">
-              {visibleProducts.map((product) => (
-                <div
-                  key={product.id}
-                  className="flex w-full sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-10.67px)] xl:w-[calc(25%-12px)]"
-                >
-                  <CatalogProductCard
-                    className="w-full"
-                    product={product}
-                    categoryLabel={getCatalogCategoryLabel(product)}
-                    statusLabel={getProductStatusLabel(product)}
-                    onAddToCart={handlePurchaseAction}
-                    isFavorite={isAuthenticated && favoriteIds.includes(product.id)}
-                    favoritePending={pendingFavoriteIds.includes(product.id)}
-                    onToggleFavorite={(item) => void handleToggleFavorite(item)}
-                  />
-                </div>
-              ))}
+              {visibleProducts.map((product) => {
+                const favTargetId = product.productId ?? product.id;
+                return (
+                  <div
+                    key={product.id}
+                    className="flex w-full sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-10.67px)] xl:w-[calc(25%-12px)]"
+                  >
+                    <CatalogProductCard
+                      className="w-full"
+                      product={product}
+                      categoryLabel={getCatalogCategoryLabel(product)}
+                      statusLabel={getProductStatusLabel(product)}
+                      onAddToCart={(item) => {
+                        void addToCart(item.id, item.name).then((ok) => {
+                          if (!ok) handlePurchaseAction(item);
+                        });
+                      }}
+                      isFavorite={isAuthenticated && favoriteIds.includes(favTargetId)}
+                      favoritePending={pendingFavoriteIds.includes(favTargetId)}
+                      onToggleFavorite={(item) => void handleToggleFavorite(item)}
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             {totalPages > 1 && (

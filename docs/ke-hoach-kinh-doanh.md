@@ -4,7 +4,7 @@ Bản đề xuất ngày 16/12/2026, cập nhật cùng ngày với quyết đ�
 
 ## 1. Kết quả cần chứng minh
 
-Một admin nhập hai tài khoản A và B cùng phân loại, cùng giá bán nhưng ảnh, mô tả, số người theo dõi và vốn khác nhau. A được nhập trước. Khách chọn B, thanh toán rồi nhận chính B. A vẫn bán được. Admin truy từ đơn đến đúng dòng kho, giá vốn và lợi nhuận của B. Khách khác không thấy thông tin bàn giao. Làm được ca này trên API và DB thật là mốc đầu tiên trước khi mở rộng sang QR, khuyến mãi và Buff.
+Một admin nhập hai tài khoản A và B cùng Kho, cùng giá bán nhưng ảnh, mô tả, số người theo dõi và vốn khác nhau. A được nhập trước. Khách chọn B, thanh toán rồi nhận chính B. A vẫn bán được. Admin truy từ đơn đến đúng dòng kho, giá vốn và lợi nhuận của B. Khách khác không thấy thông tin bàn giao. Làm được ca này trên API và DB thật là mốc đầu tiên trước khi mở rộng sang QR, khuyến mãi và Buff.
 
 Phạm vi chính gồm Kho hàng, Đơn hàng, Lợi nhuận, Mã giảm giá và Buff tương tác. Phía khách gồm trang chủ, danh sách, chi tiết, yêu thích, giỏ, thanh toán, lịch sử, bàn giao, bảo hành và yêu cầu Buff. Chỉ chạm Nhập hàng, Ví, Dashboard và Partner ở phần cùng dùng kho, tiền, giá vốn hoặc báo cáo. Không viết lại toàn hệ thống, không xóa dữ liệu cũ, không khôi phục trang Catalog độc lập.
 
@@ -12,7 +12,7 @@ Phạm vi chính gồm Kho hàng, Đơn hàng, Lợi nhuận, Mã giảm giá v�
 
 | Quyết định | Phương án lập kế hoạch | Hệ quả nếu thay đổi |
 |---|---|---|
-| D1. Khách mua gì? | **Đã chốt (16/12/2026):** mỗi ô trên lưới là một tài khoản TikTok cụ thể. Khách chọn tài khoản nào thì nhận đúng tài khoản đó. Không bán theo số lượng hay cấp ngẫu nhiên. Giá bán và thời hạn bảo hành theo phân loại, giá vốn theo tài khoản. | Mọi luồng bán (website ví, QR, Partner) phải giữ đúng inventoryItemId khách chọn. Hết hàng thì báo lỗi, không cấp tài khoản khác thay thế. |
+| D1. Khách mua gì? | **Đã chốt (16/12/2026):** mỗi ô trên lưới là một tài khoản TikTok cụ thể. Khách chọn tài khoản nào thì nhận đúng tài khoản đó. Không bán theo số lượng hay cấp ngẫu nhiên. **Chốt lại 17/12/2026 ([spec 008](../../MMO_Shopping_BE/specs/008-remove-product-variant/spec.md)):** giá bán theo từng tài khoản, thời hạn bảo hành theo Kho, giá vốn theo tài khoản. Bỏ hẳn biến thể (thay câu cũ "theo phân loại"). | Mọi luồng bán (website ví, QR, Partner) phải giữ đúng inventoryItemId khách chọn. Hết hàng thì báo lỗi, không cấp tài khoản khác thay thế. |
 | D2. Ảnh và mô tả | **Đã chốt (16/12/2026):** ảnh lưu trên Cloudinary. Sản phẩm giữ nội dung chung. Mỗi tài khoản có bộ ảnh riêng có thứ tự và mô tả riêng. Cho lưu nháp thiếu ảnh, cần ít nhất một ảnh trước khi đăng bán từng tài khoản. | Kiểm tra DB staging đã chạy migration 1796800100000 (bỏ ràng buộc `preview_images >= 1`). Nếu chưa, lưu nháp không ảnh sẽ lỗi. Không tự sao chép ảnh sản phẩm thành ảnh của từng tài khoản. |
 | D3. Thanh toán và hoàn | Đợt đầu dùng tài khoản đã đăng nhập, ví rồi QR trực tiếp. Hoàn TikTok theo BIZ-16 là ghi nhận chuyển khoản thủ công, không cộng ví. Xác nhận riêng yêu cầu khách vãng lai, thời điểm bắt đầu bảo hành và quyền xem sau hoàn. | Nếu hỗ trợ khách vãng lai, cần kiểm thử sở hữu giỏ, xác thực email, lấy đơn và bàn giao trước khi mở. |
 | D4. Voucher và lợi nhuận | Đề xuất chỉ giảm phần hàng hợp lệ, giữ lượt khi chờ QR và trả khi hủy/hết hạn. Ghi nhận theo ngày thanh toán, giảm doanh thu theo tiền đã hoàn, giữ vốn hàng đã giao không thu hồi được. | [Spec 005](../../MMO_Shopping_BE/specs/005-admin-panel/spec.md) còn mở cách tính hoàn và có mặc định loại cả vốn. Cần chốt hiển thị theo kỳ bán hay kỳ hoàn, giảm giá toàn phần, trả lượt khi hoàn và chi phí đổi bảo hành trước khi duyệt báo cáo. |
@@ -27,8 +27,8 @@ Phạm vi chính gồm Kho hàng, Đơn hàng, Lợi nhuận, Mã giảm giá v�
 |---|---|---|
 | Ảnh | [Inventory FE](../src/pages/admin/AdminInventoryPage.tsx) dùng saveItem để PATCH sản phẩm trước khi lưu kho. [Upload FE](../src/common/apis/adminApi.ts) gọi POST /admin/product-images. Chưa tìm thấy handler tương ứng trong BE. [Entity kho](../../MMO_Shopping_BE/src/modules/inventory/entities/inventory-item.entity.ts) đã có previewImages nhưng [response admin](../../MMO_Shopping_BE/src/modules/inventory/utils/inventory-response.ts) thiếu trường đó. | Khi sửa B không thay ảnh của A. Tận dụng cột cũ, thêm đường ghi, đọc và lưu tệp thật. |
 | Nhập hàng | [Import service](../../MMO_Shopping_BE/src/modules/inventory/services/inventory-import.service.ts) có preview, mapping, giá vốn và ghi AVAILABLE. [Purchase FE](../src/pages/admin/AdminPurchasePage.tsx) còn cả lô và bậc giá. Spec 005 FR-004 vẫn ghi chưa làm. | Xác minh mức hoàn thiện bằng test. Một luồng nhập, preset dùng chung, một nguồn giá vốn. |
-| Lưới, giỏ | [Catalog](../../MMO_Shopping_BE/src/modules/catalog/controllers/catalog.controller.ts) trả sản phẩm. [Shopping FE](../src/common/apis/shoppingApi.ts) gửi variant và số lượng. [CartItem](../../MMO_Shopping_BE/src/modules/shopping/entities/cart-item.entity.ts) unique theo giỏ và variant. | Hai nick cùng phân loại sẽ bị gộp. Phải đổi cả API, dữ liệu giỏ và UI nếu chọn D1. |
-| Giao hàng | [Checkout](../../MMO_Shopping_BE/src/modules/commerce/services/commerce.service.ts) gọi [reserveForOrderItem](../../MMO_Shopping_BE/src/modules/inventory/services/inventory.service.ts) lấy hàng khả dụng cũ nhất. [Partner](../../MMO_Shopping_BE/src/modules/partner/services/partner-commerce.service.ts) đã có nhánh mua theo ID. [QR handler](../../MMO_Shopping_BE/src/modules/finance/services/direct-payment-handler.service.ts) dọn giỏ theo variant và số lượng. | Dùng chung logic khóa đúng hàng. Tách giữ chỗ khỏi bán, không dùng hàm bán ngay cho QR. Dọn đúng dòng giỏ khi thanh toán. |
+| Lưới, giỏ | [Catalog](../../MMO_Shopping_BE/src/modules/catalog/controllers/catalog.controller.ts) trả sản phẩm. [Shopping FE](../src/common/apis/shoppingApi.ts) gửi variant và số lượng (hiện trạng trước spec 008). [CartItem](../../MMO_Shopping_BE/src/modules/shopping/entities/cart-item.entity.ts) unique theo giỏ và variant. | Hai nick cùng Kho sẽ bị gộp. Phải đổi cả API, dữ liệu giỏ và UI nếu chọn D1. |
+| Giao hàng | [Checkout](../../MMO_Shopping_BE/src/modules/commerce/services/commerce.service.ts) gọi [reserveForOrderItem](../../MMO_Shopping_BE/src/modules/inventory/services/inventory.service.ts) lấy hàng khả dụng cũ nhất. [Partner](../../MMO_Shopping_BE/src/modules/partner/services/partner-commerce.service.ts) đã có nhánh mua theo ID. [QR handler](../../MMO_Shopping_BE/src/modules/finance/services/direct-payment-handler.service.ts) dọn giỏ theo variant và số lượng (hiện trạng trước spec 008). | Dùng chung logic khóa đúng hàng. Tách giữ chỗ khỏi bán, không dùng hàm bán ngay cho QR. Dọn đúng dòng giỏ khi thanh toán. |
 | Voucher | [CouponsService](../../MMO_Shopping_BE/src/modules/coupons/services/coupons.service.ts) có phạm vi sản phẩm. CommerceService.getVoucherResult tính trên subtotal, chưa thấy đối chiếu phạm vi. checkoutDirect ghi lượt lúc tạo đơn, [timeout worker](../../MMO_Shopping_BE/src/modules/commerce/workers/payment-timeout.worker.ts) nhả kho nhưng chưa thấy trả lượt. | Dùng chung phép tính, hạn mức và lịch sử cho xem trước, ví, QR, thống kê. |
 | Báo cáo | [OrderItem](../../MMO_Shopping_BE/src/modules/commerce/entities/order-item.entity.ts) thiếu giá vốn lúc bán. [Profit FE](../src/pages/admin/AdminProfitPage.tsx) có nhập tay và lọc chi tiết khác tổng. [Analytics](../../MMO_Shopping_BE/src/modules/analytics/services/analytics.service.ts) đọc profit_records, [Dashboard](../../MMO_Shopping_BE/src/modules/system/services/system-query.service.ts) dựa trên đơn theo placedAt. | Ghi vốn từ đơn đầu tiên. Đồng bộ ngày, bộ lọc, hoàn tiền, chiết khấu và tổng. Xác minh paidAt, paymentMethod, deliveredAt cho ví. |
 | Buff | [joinCampaign](../../MMO_Shopping_BE/src/modules/buff-tuong-tac/services/buff-tuong-tac.service.ts) tính giá, lưu yêu cầu rồi đưa vào hàng đợi. Chưa thấy trừ ví tại đây. [Form FE](../src/components/BuffOrderForm/BuffOrderForm.tsx) tự nhân giá bằng Number. | Kiểm tra toàn bộ đường xử lý tiền trước khi gửi dịch vụ có phí. Backend báo tổng cuối cùng. |
@@ -40,10 +40,10 @@ Tất cả route dưới đây dùng tiền tố /api/v1. Đối chiếu lại O
 | Thao tác | Thay đổi dự kiến | Điều phải giữ |
 |---|---|---|
 | POST /admin/product-images | Một file mỗi request, trả data.url. FE chọn nhiều tệp, chỉ gửi mảng khi tải xong. Kiểm định dạng thật, kích thước, quyền, xoay ảnh và loại metadata ảnh không cần thiết. | Giữ thứ tự, đổi bìa không tải lại. Lỗi giữa chừng cho thử lại. Dọn tệp chưa tham chiếu sau thời gian chờ, không xóa ảnh còn được dùng. |
-| POST/PATCH /admin/products và variants | Giữ imageUrls, description chung, SKU, giá, trạng thái, bảo hành. | Chỉ hai nhóm dịch vụ theo BIZ-UI-01. Không đưa sản phẩm định giá Buff vào lưới TikTok. |
+| POST/PATCH /admin/products | Giữ imageUrls, description chung, trạng thái, thêm warrantyDurationDays. Giá nằm trên tài khoản; API variants bị xóa (spec 008). | Chỉ hai nhóm dịch vụ theo BIZ-UI-01. Không đưa sản phẩm định giá Buff vào lưới TikTok. |
 | POST/PATCH/GET /admin/inventory-items | Bổ sung previewImages, publicDescription, trạng thái hiển thị tách khỏi trạng thái kho. Payload chỉ nhận khi ghi. Import dùng chung kiểm tra dữ liệu, tách nhập và đăng. | Đổi ảnh B không cần PATCH product. Chặn sửa làm sai đơn đang giữ hoặc đã bán. Chỉ admin đọc costPrice. |
-| GET /listings và /listings/:inventoryItemId (mới) | Trả inventoryItemId, productId, productVariantId, tên, giá, thông tin bảo hành, previewImages, publicDescription và publicMetadata theo danh sách trường được phép. | Chỉ hàng đăng bán, AVAILABLE và product/variant ACTIVE. Không lộ dữ liệu riêng, giá vốn, payload hoặc metadata nội bộ. Giữ /products cho khách hàng API cũ. |
-| POST /cart/items | Gửi inventoryItemId, server tra variant và giá. Mỗi tài khoản một dòng, số lượng 1. Xóa bằng cartItemId. | Thêm giỏ không giữ hàng. Gửi trùng không tăng số lượng. Giỏ cũ chưa có ID yêu cầu chọn lại. |
+| GET /listings và /listings/:inventoryItemId (mới) | Trả inventoryItemId, productId, tên, giá, thông tin bảo hành, previewImages, publicDescription và publicMetadata theo danh sách trường được phép. | Chỉ hàng đăng bán, AVAILABLE, giá lớn hơn 0 và Kho ACTIVE. Không lộ dữ liệu riêng, giá vốn, payload hoặc metadata nội bộ. Giữ /products cho khách hàng API cũ. |
+| POST /cart/items | Gửi inventoryItemId, server tra Kho và giá. Mỗi tài khoản một dòng, số lượng 1. Xóa bằng cartItemId. | Thêm giỏ không giữ hàng. Gửi trùng không tăng số lượng. Giỏ cũ chưa có ID yêu cầu chọn lại. |
 | POST /vouchers/validate, /checkout, /checkout/direct | Dùng cùng nguồn giá và điều kiện bán. Giữ Idempotency-Key cho cùng ý định, đổi khóa khi đổi nội dung. | Trả lỗi rõ khi hết hàng, giá thay đổi, thiếu số dư, mã hết lượt. Không cấp nick thay thế. |
 | GET /orders/:id và /admin/orders/:id | Trả liên kết ổn định từ dòng đơn tới tài khoản đã mua. Phân biệt chờ tiền, đã trả, đang giao, hoàn tất, hoàn một phần và hoàn hết. | Chỉ chủ đơn đủ điều kiện nhận bàn giao. Admin và danh sách không chứa mật khẩu. Bảo hành dùng ID thay vì vị trí mảng. |
 | Báo cáo hiện có | Dùng chung truy vấn cho chi tiết, tổng và dashboard. Lọc ngày, sản phẩm, phương thức, kênh bán. | Phân trang không đổi tổng. Phân quyền admin. Không cộng lại bản ghi nhập tay. |
@@ -57,7 +57,6 @@ Ví dụ kết quả mong đợi của GET /listings/:inventoryItemId, các UUID
     "listing": {
       "inventoryItemId": "13b52889-31a9-45a8-92a4-42cde44138b2",
       "productId": "46b8b551-93b9-4a39-9289-b821da68921a",
-      "productVariantId": "af58580b-06f5-46da-a261-7d3dbb595ef1",
       "name": "Kênh du lịch B",
       "price": "100000.0000",
       "warrantyDays": 7,
@@ -117,7 +116,7 @@ Lần đầu chạy `npm run test:staging` trên DB staging mới: 123 đạt, 5
 | Envelope QR bọc hai lần | 3 polling | `POST /checkout/direct` trả `data.data.orderId` vì service đã trả `{success, data}` rồi controller bọc thêm. FE chỉ bóc một lớp nên luồng QR trên FE không đọc được `orderId` khi nối API thật | K3, sửa sớm |
 | Hoàn tiền | refund:90, 227, 249, 270 | Hoàn vượt số còn lại vẫn được 201. Idempotency-Key của đơn này trả kết quả của đơn khác (BUG-013). Chuyển trạng thái sai bị chặn nhưng trả 409 thay vì 400 như test, cần chốt mã lỗi | K3 |
 | Voucher | voucher:248, 453; price-engine:178 | `coupons/validate` và price engine không tính lượt đã dùng (BUG-008). Ca voucher 100% cần xác minh nguyên nhân | K3 |
-| Price engine | price-engine:233, 250, 263, 319 | Giảm cố định lớn hơn giá cho giá âm. Sản phẩm không tồn tại trả 500. Checkout không dùng giá của price engine (BUG-007). Thực tế bán TikTok không cần price engine hay tier: checkout tính `variant.price × quantity`, mỗi tài khoản bán một lần. Chỉ Buff còn gọi price engine. Tier chỉ được tạo bởi script seed Buff, không có màn hình admin | Đề xuất ở K5: Buff tự tính giá bằng `buff-pricing.ts`, bỏ price engine và bảng tier, xóa các test này. Trước đó kiểm tra `price_tiers` trên DB thật. BUG-007 không cần sửa |
+| Price engine | price-engine:233, 250, 263, 319 | Giảm cố định lớn hơn giá cho giá âm. Sản phẩm không tồn tại trả 500. Checkout không dùng giá của price engine (BUG-007). Thực tế bán TikTok không cần price engine hay tier: checkout tính giá từng tài khoản (trước spec 008: `variant.price × quantity`), mỗi tài khoản bán một lần. Chỉ Buff còn gọi price engine. Tier chỉ được tạo bởi script seed Buff, không có màn hình admin | Đề xuất ở K5: Buff tự tính giá bằng `buff-pricing.ts`, bỏ price engine và bảng tier, xóa các test này. Trước đó kiểm tra `price_tiers` trên DB thật. BUG-007 không cần sửa |
 | Nạp ví | checkout:460, 548, 573, 627 | Test nạp 100đ hoặc số lẻ, staging chặn dưới 10.000đ. Phát lại callback trả 404 thay vì 409 | K2, chốt mức nạp tối thiểu |
 
 Log đầy đủ chưa lưu vào repo.
@@ -130,19 +129,19 @@ Log đầy đủ chưa lưu vào repo.
 
 ### K1 · Admin nhập kho và khách xem đúng tài khoản
 
-- Giữ hai tab Tồn kho và Sản phẩm & phân loại ở /admin/inventory. /admin/catalog chuyển hướng. Gỡ nhầm lẫn giữa “Ảnh chung của sản phẩm” và “Ảnh tài khoản đang bán”. Chỉ cho đổi nội dung chung ở tab sản phẩm.
+- Giữ hai tab Tồn kho và Sản phẩm (Kho) ở /admin/inventory. /admin/catalog chuyển hướng. Gỡ nhầm lẫn giữa “Ảnh chung của sản phẩm” và “Ảnh tài khoản đang bán”. Chỉ cho đổi nội dung chung ở tab sản phẩm.
 - Triển khai upload và CRUD từng tài khoản theo mục 4. Tái dùng preview_images. Nếu thêm trường mô tả, trạng thái đăng và thời điểm đăng thì tạo migration mới, không sửa migration đã áp dụng. Định nghĩa riêng nháp/đăng/ẩn và AVAILABLE/RESERVED/SOLD/VOID.
-- Hợp nhất nhập tệp và preset giữa Kho hàng và Nhập hàng. Preview 5 dòng, kiểm tra toàn tệp, mapping công khai/bí mật/giá vốn/bỏ qua, báo đúng dòng lỗi, chống nhập lặp. Ghi lô chưa đủ ảnh ở trạng thái nháp theo D2. Bộ chọn phân loại cần tìm kiếm và phân trang, tránh giới hạn ngầm 100 sản phẩm.
+- Hợp nhất nhập tệp và preset giữa Kho hàng và Nhập hàng. Preview 5 dòng, kiểm tra toàn tệp, mapping công khai/bí mật/giá vốn/bỏ qua, báo đúng dòng lỗi, chống nhập lặp. Ghi lô chưa đủ ảnh ở trạng thái nháp theo D2. Bộ chọn Kho cần tìm kiếm và phân trang, tránh giới hạn ngầm 100 sản phẩm.
 - Hiển thị lưới mỗi ô một tài khoản, lọc và phân trang phía server. Chi tiết có gallery, metadata, mô tả và giá thật. Rà trang chủ, tìm kiếm, yêu thích, lượt xem, đường dẫn cũ và cache. Giữ /products/:id làm trang nhóm hoặc điểm chọn tài khoản, thêm liên kết chi tiết riêng. Không diễn giải productId thành inventoryItemId.
 - **Đạt khi** sửa ảnh, đổi bìa, ẩn B và mở lại trên phiên khách độc lập không làm A thay đổi. API công khai và Partner không thể bán nháp. Nhập lại một lô cùng khóa không nhân đôi kho.
 
 ### K2 · Giỏ, ví, bàn giao và ghi giá vốn từ lần bán đầu tiên
 
-- Thêm liên kết giỏ tới inventoryItemId. Chuyển unique giỏ/variant sang giỏ/item cho luồng bán cụ thể, có chiến lược tương thích dòng cũ. Dọn trùng có kiểm kê, không tự chọn tài khoản cho giỏ cũ. Giữ ID mục đã đặt trên dòng đơn hoặc liên kết bất biến kể cả khi QR hết hạn.
+- Thêm liên kết giỏ tới inventoryItemId. Chuyển unique giỏ/variant sang giỏ/item (spec 008: bỏ biến thể, xóa dòng giỏ cũ vì không suy ra được tài khoản, không tự chọn tài khoản cho giỏ cũ). Giữ ID mục đã đặt trên dòng đơn hoặc liên kết bất biến kể cả khi QR hết hạn.
 - Dùng chung kiểm tra quyền bán và khóa hàng giữa website, QR, Partner. Đọc lại giá và trạng thái trong transaction, khóa các item theo thứ tự ổn định. Không đủ tiền hoặc một item đã bán thì hủy cả giao dịch. Không giữ khóa DB trong lúc chờ dịch vụ bên ngoài.
 - Ví thành công phải có đúng một lần ghi nợ, bán đúng item, ghi đơn, giá, tên, SKU, bảo hành, mốc thanh toán/giao, giá vốn và dọn giỏ. Chụp totalCost, costMissing trên từng dòng ngay khi SOLD theo FR-005, bao gồm bán qua Partner. Giá vốn thiếu khác giá vốn bằng 0. Kiểm tra cùng khóa trả lại cùng đơn, cùng khóa khác nội dung bị từ chối.
 - Cập nhật /cart, /orders, /orders/:orderId, /admin/orders và form bảo hành. Khi lỗi mạng, cho tra đơn và thử lại an toàn. Phân biệt loading, lỗi, không có dữ liệu, có dữ liệu. Lỗi giao hàng phải truy vết và xử lý lại được mà không trừ ví thêm. Không ghi payload vào log, cache kết quả chống lặp, ảnh test, báo cáo hoặc audit.
-- QR hiện cũng gọi `reserveForOrderItem` theo variant, nên sẽ cấp tài khoản cũ nhất dù giỏ đã chọn B. Từ K2, **tắt QR cho sản phẩm bán theo tài khoản** cho tới khi K3 xong. Không để khách thanh toán QR rồi nhận sai tài khoản.
+- QR hiện cũng gọi `reserveForOrderItem` theo variant (trước spec 008), nên sẽ cấp tài khoản cũ nhất dù giỏ đã chọn B. Từ K2, **tắt QR cho sản phẩm bán theo tài khoản** cho tới khi K3 xong. Không để khách thanh toán QR rồi nhận sai tài khoản.
 - **Đạt khi** qua T01–T03, T05, T10 và T12 bên dưới. T04 (tranh mua) và kiểm tra Idempotency-Key chỉ chạy sau khi chủ shop xác nhận T03 mua thành công. Mốc này thử đơn không voucher. Chưa bật mã giảm hoặc QR của luồng mới cho đến khi K3 đạt.
 
 ### K3 · Voucher, QR, đơn hàng và hoàn tiền
@@ -173,13 +172,13 @@ Có thể khảo sát và thử hợp đồng sau K0. Chỉ bật thu tiền khi
 
 ## 6. Kịch bản test dữ liệu thật
 
-Chọn hai dòng thật đã ẩn danh từ cùng phân loại và ghi trước kết quả mong đợi. Dùng thêm bộ đối chứng có số cố định dưới đây khi số thực tế khác. Mỗi ca độc lập, dùng ID mới hoặc khôi phục bản dữ liệu thử. Dùng tài khoản admin, U1, U2. Số dư thử ban đầu mỗi người 300.000đ. A nhập trước, vốn 60.000đ. B nhập sau, vốn 80.000đ. C thiếu vốn, D vốn 0đ. Cả bốn có giá bán 100.000đ. E là sản phẩm ngoài phạm vi mã, giá 50.000đ. Mã thử giảm 10% cho sản phẩm của B, còn một lượt.
+Chọn hai dòng thật đã ẩn danh từ cùng Kho và ghi trước kết quả mong đợi. Dùng thêm bộ đối chứng có số cố định dưới đây khi số thực tế khác. Mỗi ca độc lập, dùng ID mới hoặc khôi phục bản dữ liệu thử. Dùng tài khoản admin, U1, U2. Số dư thử ban đầu mỗi người 300.000đ. A nhập trước, vốn 60.000đ. B nhập sau, vốn 80.000đ. C thiếu vốn, D vốn 0đ. Cả bốn có giá bán 100.000đ. E là sản phẩm ngoài phạm vi mã, giá 50.000đ. Mã thử giảm 10% cho sản phẩm của B, còn một lượt.
 
 | ID | Thao tác | Kết quả cần so trên FE, API và DB |
 |---|---|---|
 | T01 | Admin thêm A và B, tải nhiều ảnh, đổi bìa B, một tệp lỗi, thử lại rồi ẩn và đăng lại | Không lẫn ảnh, không mất thứ tự hay nhân bản. U1 thấy đúng nội dung sau tải lại. Không lộ dữ liệu riêng trong URL, ảnh hay JSON. |
 | T02 | Nhập .txt và .xlsx, sai cột, sai vốn, mapping nhạy cảm, gửi lặp | Preview che bí mật, lỗi không ghi dở lô. Hai lần cùng khóa chỉ ghi một lô. Không nhập Buff. |
-| T03 | Thêm A và B cùng variant, thêm B lần hai, xóa A, mua B bằng ví | Một dòng B, ví U1 còn 200.000đ, A còn bán, B SOLD gắn đúng dòng, vốn 80.000đ, lãi 20.000đ, một lần bàn giao. |
+| T03 | Thêm A và B cùng Kho, thêm B lần hai, xóa A, mua B bằng ví | Một dòng B, ví U1 còn 200.000đ, A còn bán, B SOLD gắn đúng dòng, vốn 80.000đ, lãi 20.000đ, một lần bàn giao. |
 | T04 | Hai người mua B đồng thời, thử lại với website và Partner | Đúng một bên thành công. Bên kia nhận lỗi hết hàng, không trừ tiền, không mất lượt, không tự giao A. |
 | T05 | Thiếu tiền, đổi giá, ngừng bán sau khi thêm giỏ, mất mạng sau commit | Không ghi dở đơn. Gửi lại cùng khóa sau commit trả cùng đơn và một bút toán. Giá mới cần xác nhận. |
 | T06 | Giỏ B + E, mã 10% chỉ cho B. Hai khách tranh lượt cuối | Tổng 150.000đ, giảm 10.000đ, trả 140.000đ. Báo giá và đơn khớp. Chỉ một lượt được dùng, thống kê khớp. |
@@ -195,7 +194,7 @@ Chọn hai dòng thật đã ẩn danh từ cùng phân loại và ghi trước 
 
 | Thứ tự | Ai | Phạm vi | Cách làm |
 |---|---|---|---|
-| 1 | Claude | Toàn bộ test tự động hiện có và theo spec: CRUD sản phẩm, phân loại, voucher, đơn admin, T06, T10, T11, T12 | Playwright gọi API và DB thật trên staging. Báo cáo tách rõ đạt, lỗi có từ trước và chưa chạy. |
+| 1 | Claude | Toàn bộ test tự động hiện có và theo spec: CRUD sản phẩm, voucher, đơn admin, T06, T10, T11, T12 | Playwright gọi API và DB thật trên staging. Báo cáo tách rõ đạt, lỗi có từ trước và chưa chạy. |
 | 2 | Chủ shop | Kho/config (T01, T02), thanh toán ví (T03, T05), QR và hoàn tiền (T07–T09), Buff (T13) | Test tay trên FE với `VITE_USE_MOCK=false`. |
 | 3 | Claude, sau khi chủ shop xác nhận T03 | T04 tranh mua và Idempotency-Key (gửi lặp cùng khóa, cùng khóa khác nội dung) | Playwright bắn hai request cùng lúc. Chủ shop xem lại kết quả trên giao diện. |
 

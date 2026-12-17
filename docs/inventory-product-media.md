@@ -1,6 +1,6 @@
 # Ảnh và mô tả sản phẩm trong kho
 
-Áp dụng cho API có tiền tố `/api/v1`. Theo [spec 001](../../MMO_Shopping_BE/specs/001-identity-catalog/contracts/catalog/GET_products_id.md), ảnh bìa là phần tử đầu của `imageUrls`. Mô tả dùng văn bản thuần. Mọi phân loại của sản phẩm dùng chung nội dung này. Các thao tác nhập kho theo spec 005 tiếp tục dùng `productVariantId`.
+Áp dụng cho API có tiền tố `/api/v1`. Theo [spec 001](../../MMO_Shopping_BE/specs/001-identity-catalog/contracts/catalog/GET_products_id.md), ảnh bìa là phần tử đầu của `imageUrls`. Mô tả dùng văn bản thuần. Mọi tài khoản trong Kho dùng chung nội dung này. Từ spec 008 (17/12/2026) không còn biến thể: các thao tác nhập kho dùng `productId` và giá bán riêng từng tài khoản.
 
 ## 1. Đề xuất mới cho backend
 
@@ -29,7 +29,7 @@ Gửi các trường đã đổi qua `PATCH /admin/products/:id`. Khi tạo mớ
 }
 ```
 
-Trả `data.product` đầy đủ theo `AdminProductDto` trong [admin.ts](../src/common/models/admin.ts), gồm cả `variants`, `categories`, `primaryCategory`, `status` và thời gian cập nhật. FE dùng kết quả này để cập nhật bộ chọn sản phẩm.
+Trả `data.product` đầy đủ theo `AdminProductDto` trong [admin.ts](../src/common/models/admin.ts), gồm cả `warrantyDurationDays`, `categories`, `primaryCategory`, `status` và thời gian cập nhật. FE dùng kết quả này để cập nhật bộ chọn sản phẩm.
 
 Khi bấm Lưu ở Tồn kho, FE kiểm tra form, tải ảnh nếu có, cập nhật sản phẩm nếu nội dung đổi, rồi gọi `POST /admin/inventory-items` hoặc `PATCH /admin/inventory-items/:id`. Các request độc lập. Nếu bước kho lỗi, nội dung sản phẩm đã cập nhật vẫn được giữ. Nên dọn tệp chưa gắn sản phẩm sau một khoảng chờ.
 
@@ -50,7 +50,7 @@ Khi bấm Lưu ở Tồn kho, FE kiểm tra form, tải ảnh nếu có, cập n
       "categories": [{"id":"37173133-667e-4a38-a015-52fdb4335b9e","name":"Sản phẩm TikTok","slug":"san-pham-tiktok"}],
       "minPrice": "89000",
       "totalAvailable": 5,
-      "variants": [{"id":"3568bcba-72fb-46f4-b8d3-9adca113e27a","name":"1.000+ người theo dõi","price":"89000","availableQuantity":5}]
+      "warrantyDurationDays": 7
     }
   }
 }
@@ -58,6 +58,6 @@ Khi bấm Lưu ở Tồn kho, FE kiểm tra form, tải ảnh nếu có, cập n
 
 ## Thử với mock
 
-Chạy FE ở chế độ dev với `VITE_USE_MOCK=true`, đăng nhập `admin@example.com`. Vào Kho hàng → Sản phẩm & phân loại → sửa TikTok · Kênh du lịch. Chọn nhiều ảnh, đặt ảnh thứ hai làm bìa, nhập mô tả, lưu rồi mở cửa hàng trong cùng tab. Kiểm tra thẻ sản phẩm và trang chi tiết. Mock trả trực tiếp phần `data`, dùng URL `blob:` và lưu trong bộ nhớ đến khi tải lại trang.
+Chạy FE ở chế độ dev với `VITE_USE_MOCK=true`, đăng nhập `admin@example.com`. Vào Kho hàng → Sản phẩm → sửa TikTok · Kênh du lịch. Chọn nhiều ảnh, đặt ảnh thứ hai làm bìa, nhập mô tả, lưu rồi mở cửa hàng trong cùng tab. Kiểm tra thẻ sản phẩm và trang chi tiết. Mock trả trực tiếp phần `data`, dùng URL `blob:` và lưu trong bộ nhớ đến khi tải lại trang.
 
 Chạy `node --test tests/mock-api.test.mjs` để kiểm tra hợp đồng mock.

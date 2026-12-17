@@ -12,6 +12,7 @@ const LEGACY_QR_SESSIONS_KEY = 'mmo_local_qr_sessions_v1';
 const LEGACY_QR_ORDERS_KEY = 'mmo_local_qr_orders_v1';
 
 interface CreateDirectOrderInput {
+  cartId?: string;
   email: string;
   voucherCode?: string;
   idempotencyKey: string;
@@ -61,6 +62,7 @@ export const qrCheckoutApi = {
 
   async createDirectOrder(input: CreateDirectOrderInput): Promise<DirectCheckoutResult> {
     const body: DirectCheckoutRequest = {
+      ...(input.cartId ? { cartId: input.cartId } : {}),
       email: input.email,
       paymentMethod: 'SEPAY_DIRECT',
       ...(input.voucherCode ? { voucherCode: input.voucherCode } : {}),
@@ -80,7 +82,9 @@ export const qrCheckoutApi = {
     return result;
   },
 
-  async getPaymentStatus(orderId: string): Promise<PaymentStatusDto> {
-    return httpClient.get<PaymentStatusDto>(API_PATHS.ORDERS.PAYMENT_STATUS(orderId));
+  async getPaymentStatus(orderId: string, paymentCode?: string): Promise<PaymentStatusDto> {
+    return httpClient.get<PaymentStatusDto>(API_PATHS.ORDERS.PAYMENT_STATUS(orderId), {
+      ...(paymentCode ? { params: { paymentCode } } : {}),
+    });
   },
 };

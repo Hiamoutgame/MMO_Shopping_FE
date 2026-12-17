@@ -1,5 +1,4 @@
 import { ProductImages } from './ProductImages';
-import { uploadImages } from './uploadImages';
 import { catalogApi } from '../../common/apis/catalogApi';
 import { useSearchParams } from 'react-router-dom';
 import AdminCatalogPage from './AdminCatalogPage';
@@ -43,7 +42,7 @@ const COST_PRICE_REGEX = /^\d+(\.\d{1,4})?$/;
 
 interface InventoryFormState {
   productId: string;
-  productVariantId: string;
+  price: string;
   status: InventoryStatus;
   costPrice: string;
   username: string;
@@ -60,7 +59,7 @@ interface InventoryFormState {
 
 const emptyForm: InventoryFormState = {
   productId: '',
-  productVariantId: '',
+  price: '',
   status: 'AVAILABLE',
   costPrice: '',
   username: '',
@@ -75,20 +74,10 @@ const emptyForm: InventoryFormState = {
   metadata: '',
 };
 
-function findOwnerProductId(variantId: string, products: AdminProductDto[]): string {
-  const found = products.find((product) =>
-    product.variants.some((variant) => variant.id === variantId),
-  );
-  return found?.id ?? '';
-}
-
-function itemToForm(
-  item: AdminInventoryItemDto,
-  products: AdminProductDto[],
-): InventoryFormState {
+function itemToForm(item: AdminInventoryItemDto): InventoryFormState {
   return {
-    productId: findOwnerProductId(item.productVariantId, products),
-    productVariantId: item.productVariantId,
+    productId: item.productId,
+    price: item.price ?? '',
     status: item.status,
     costPrice: item.costPrice ?? '',
     username: '',
@@ -145,32 +134,42 @@ function buildCredentialPayload(
   }
 
   const payload: Record<string, unknown> = { username, password };
-  if (twoFactor) payload.twoFactor = twoFactor;
+  if (twoFactor) payload.twoFactorSecret = twoFactor;
   if (recoveryEmail) payload.recoveryEmail = recoveryEmail;
   return payload;
 }
 
-function parseCostPrice(raw: string): string | undefined {
+function parseDecimalPrice(raw: string, label: string, required: boolean): string | undefined {
   const trimmed = raw.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) {
+    if (required) {
+      throw new Error(`Vui lòng nhập ${label}.`);
+    }
+    return undefined;
+  }
   if (!COST_PRICE_REGEX.test(trimmed)) {
-    throw new Error('Giá vốn phải là số thập phân không âm hợp lệ (VD: 25000).');
+    throw new Error(`${label} phải là số thập phân không âm hợp lệ (VD: 120000).`);
   }
   return trimmed;
 }
 
 function toCreatePayload(form: InventoryFormState): CreateInventoryItemRequest {
-  const productVariantId = form.productVariantId.trim();
-  if (!productVariantId) {
-    throw new Error('Vui lòng chọn sản phẩm và phân loại.');
+  const productId = form.productId.trim();
+  if (!productId) {
+    throw new Error('Vui lòng chọn Kho sản phẩm.');
+  }
+  const price = parseDecimalPrice(form.price, 'Giá bán', true) as string;
+  if (Number(price) <= 0) {
+    throw new Error('Giá bán phải lớn hơn 0 để hiển thị bán trên sàn.');
   }
   const payload = buildCredentialPayload(form, true);
   if (!payload) {
     throw new Error('Vui lòng nhập thông tin tài khoản.');
   }
-  const costPrice = parseCostPrice(form.costPrice);
+  const costPrice = parseDecimalPrice(form.costPrice, 'Giá vốn', false);
   return {
-    productVariantId,
+    productId,
+    price,
     payload,
     publicMetadata: toPublicMetadata(form),
     ...(costPrice !== undefined ? { costPrice } : {}),
@@ -178,10 +177,23 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItemRequest {
   };
 }
 
-function toUpdatePayload(form: InventoryFormState): UpdateInventoryItemRequest {
-  const costPrice = parseCostPrice(form.costPrice);
+function toUpdatePayload(
+  form: InventoryFormState,
+  existing: AdminInventoryItemDto,
+  remainingExistingImages?: string[],
+): UpdateInventoryItemRequest {
+  const canEditListingFields = existing.status === 'AVAILABLE' || existing.status === 'VOID';
+  const costPrice = parseDecimalPrice(form.costPrice, 'Giá vốn', false);
+  const price = canEditListingFields
+    ? parseDecimalPrice(form.price, 'Giá bán', false)
+    : undefined;
+
   return {
-    productVariantId: form.productVariantId.trim() || undefined,
+    ...(canEditListingFields ? { productId: form.productId.trim() || undefined } : {}),
+    ...(price !== undefined ? { price } : {}),
+    ...(canEditListingFields && remainingExistingImages !== undefined
+      ? { previewImages: remainingExistingImages }
+      : {}),
     status: form.status,
     payload: buildCredentialPayload(form, false),
     publicMetadata: toPublicMetadata(form),
@@ -196,10 +208,16 @@ export default function AdminInventoryPage() {
   return (
     <div className="space-y-5">
       <div className="inline-flex rounded-xl border border-white/10 bg-slate-900 p-1 text-xs font-bold text-slate-400">
-        {['Tồn kho', 'Sản phẩm & phân loại'].map((label, i) => (
-          <button key={label} type="button" aria-pressed={products === Boolean(i)}
+        {['Tài khoản kho', 'Kho sản phẩm'].map((label, i) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={products === Boolean(i)}
             className="cursor-pointer rounded-lg px-4 py-2.5 hover:text-white aria-pressed:bg-sky-400/15 aria-pressed:text-sky-200"
-            onClick={() => setParams(i ? { tab: 'products' } : {})}>{label}</button>
+            onClick={() => setParams(i ? { tab: 'products' } : {})}
+          >
+            {label}
+          </button>
         ))}
       </div>
       {products ? <AdminCatalogPage /> : <InventoryItems />}
@@ -208,18 +226,12 @@ export default function AdminInventoryPage() {
 }
 
 function InventoryItems() {
-  const [photos, setPhotos] = useState<(File | string)[] | null>(null);
-  const [description, setDescription] = useState<string | null>(null);
-  const resetContent = () => {
-    setPhotos(null);
-    setDescription(null);
-  };
+  const [previewDraft, setPreviewDraft] = useState<(File | string)[] | null>(null);
   const [items, setItems] = useState<AdminInventoryItemDto[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<InventoryStatus | ''>('');
-  const [variantFilter, setVariantFilter] = useState('');
-  const [appliedVariantFilter, setAppliedVariantFilter] = useState('');
+  const [productFilter, setProductFilter] = useState('');
   const { loading, setLoading, error, setError, reloadKey, beginRequest, reload } =
     useAdminRequestState();
 
@@ -245,13 +257,13 @@ function InventoryItems() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
     const query: AdminInventoryQuery = { page, pageSize: PAGE_SIZE };
     if (statusFilter) query.status = statusFilter;
-    if (appliedVariantFilter) query.productVariantId = appliedVariantFilter;
+    if (productFilter) query.productId = productFilter;
 
     adminInventoryApi
       .items(query)
@@ -271,14 +283,7 @@ function InventoryItems() {
     return () => {
       cancelled = true;
     };
-  }, [appliedVariantFilter, page, reloadKey, setError, setLoading, statusFilter]);
-
-  const applyFilters = () => {
-    beginRequest();
-    setPage(1);
-    setAppliedVariantFilter(variantFilter.trim());
-    reload();
-  };
+  }, [productFilter, page, reloadKey, setError, setLoading, statusFilter]);
 
   const changePage = (nextPage: number) => {
     if (nextPage === page) return;
@@ -288,13 +293,12 @@ function InventoryItems() {
 
   const openCreate = () => {
     setSelected(null);
-    resetContent();
+    setPreviewDraft(null);
     setModalError(null);
-    const defaultProduct = productOptions[0];
+    const defaultProduct = productOptions.find((p) => p.status === 'ACTIVE') ?? productOptions[0];
     setForm({
       ...emptyForm,
-      productId: defaultProduct?.id ?? '',
-      productVariantId: defaultProduct?.variants[0]?.id ?? '',
+      productId: productFilter || defaultProduct?.id || '',
     });
     setModalMode('create');
   };
@@ -302,73 +306,94 @@ function InventoryItems() {
   const openItem = async (item: AdminInventoryItemDto, mode: 'detail' | 'edit') => {
     setSelected(item);
     setModalError(null);
-    resetContent();
-    setForm(itemToForm(item, productOptions));
+    setPreviewDraft(null);
+    setForm(itemToForm(item));
     setModalMode(mode);
     try {
       const detail = await adminInventoryApi.item(item.id);
       setSelected(detail);
-      setForm(itemToForm(detail, productOptions));
+      setForm(itemToForm(detail));
     } catch (err) {
-      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết mục kho.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết tài khoản kho.'));
     }
   };
 
   const saveItem = async () => {
     setSaving(true);
     setModalError(null);
-    let published = false;
+    let createdOrUpdatedId: string | null = null;
     try {
-      const create = modalMode === 'create' ? toCreatePayload(form) : null;
-      const update = !create && selected ? toUpdatePayload(form) : null;
-      if (selectedProduct && (photos || description !== null)) {
-        const { product } = await adminCatalogApi.updateProduct(selectedProduct.id, {
-          ...(photos && { imageUrls: await uploadImages(photos) }),
-          ...(description !== null && { description: description.trim() }),
-        });
-        published = true;
-        setProductOptions(items => items.map(item => item.id === product.id ? product : item));
-        resetContent();
-        catalogApi.clearCache();
+      if (modalMode === 'create') {
+        const create = toCreatePayload(form);
+        const files = (previewDraft ?? []).filter((entry): entry is File => entry instanceof File);
+        const { inventoryItem } = await adminInventoryApi.create(create);
+        createdOrUpdatedId = inventoryItem.id;
+        if (files.length > 0) {
+          await adminInventoryApi.uploadImages(inventoryItem.id, files);
+        }
+      } else if (selected) {
+        const originalUrls = selected.previewImages ?? [];
+        const draftEntries = previewDraft ?? originalUrls;
+        const keptUrls = draftEntries.filter((entry): entry is string => typeof entry === 'string');
+        const newFiles = draftEntries.filter((entry): entry is File => entry instanceof File);
+        const existingChanged =
+          keptUrls.length !== originalUrls.length ||
+          keptUrls.some((url, index) => url !== originalUrls[index]);
+
+        const update = toUpdatePayload(
+          form,
+          selected,
+          existingChanged ? keptUrls : undefined,
+        );
+        await adminInventoryApi.update(selected.id, update);
+        createdOrUpdatedId = selected.id;
+        if (newFiles.length > 0) {
+          await adminInventoryApi.uploadImages(selected.id, newFiles);
+        }
       }
-      if (create) await adminInventoryApi.create(create);
-      else if (update && selected) await adminInventoryApi.update(selected.id, update);
+
+      catalogApi.clearCache();
       setModalMode(null);
+      setPreviewDraft(null);
       reload();
     } catch (err) {
-      setModalError((published ? 'Đã lưu nội dung sản phẩm. ' : '') + getAdminErrorMessage(err, 'Không thể lưu mục kho.'));
+      if (createdOrUpdatedId && modalMode === 'create') {
+        setModalError(
+          `Đã tạo tài khoản (${formatShortId(createdOrUpdatedId)}) nhưng chưa tải được ảnh: ${getAdminErrorMessage(err, 'Lỗi tải ảnh')}`,
+        );
+        reload();
+      } else {
+        setModalError(getAdminErrorMessage(err, 'Không thể lưu tài khoản kho.'));
+      }
     } finally {
       setSaving(false);
     }
   };
 
-  const selectedProduct = productOptions.find((product) => product.id === form.productId) ?? null;
-  const availableVariants = selectedProduct?.variants ?? [];
   const productSelectOptions = [
-    { label: 'Chọn sản phẩm', value: '' },
+    { label: 'Chọn Kho sản phẩm', value: '' },
     ...productOptions.map((product) => ({
-      label: product.name,
+      label: `${product.name}${product.status !== 'ACTIVE' ? ` (${product.status})` : ''}`,
       value: product.id,
     })),
-  ];
-  const variantSelectOptions = [
-    { label: 'Chọn phân loại', value: '' },
-    ...availableVariants.map((variant) => ({
-      label: `${variant.name} (${variant.sku})`,
-      value: variant.id,
-    })),
-    ...(form.productVariantId && !availableVariants.some((v) => v.id === form.productVariantId)
-      ? [{ label: `Phân loại hiện tại (${formatShortId(form.productVariantId)})`, value: form.productVariantId }]
+    ...(form.productId && !productOptions.some((p) => p.id === form.productId)
+      ? [{ label: `Kho hiện tại (${formatShortId(form.productId)})`, value: form.productId }]
       : []),
   ];
+
+  const isLockedStatus =
+    modalMode === 'edit' &&
+    selected !== null &&
+    selected.status !== 'AVAILABLE' &&
+    selected.status !== 'VOID';
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Kho hàng TikTok</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Tài khoản TikTok trong kho</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Quản lý tài khoản TikTok trong kho, giá vốn và nhập hàng loạt từ tệp .txt / .xlsx.
+            Thêm tài khoản thủ công hoặc nhập hàng loạt (.txt / .xlsx), tải ảnh xem trước và cấu hình giá bán riêng cho từng tài khoản.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -376,7 +401,7 @@ function InventoryItems() {
             Nhập hàng loạt (.txt / .xlsx)
           </Button>
           <Button size="sm" onClick={openCreate}>
-            Thêm vào kho
+            Thêm tài khoản
           </Button>
         </div>
       </header>
@@ -395,24 +420,38 @@ function InventoryItems() {
       )}
 
       <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-3">
-        <AdminField
-          label="ID phân loại"
-          value={variantFilter}
-          onChange={(e) => setVariantFilter(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+        <AdminSelectField
+          label="Kho sản phẩm"
+          value={productFilter}
+          onChange={(e) => {
+            beginRequest();
+            setPage(1);
+            setProductFilter(e.target.value);
+          }}
+          options={[
+            { label: 'Tất cả Kho', value: '' },
+            ...productOptions.map((p) => ({ label: p.name, value: p.id })),
+          ]}
         />
         <AdminSelectField
           label="Trạng thái"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as InventoryStatus | '')}
+          onChange={(e) => {
+            beginRequest();
+            setPage(1);
+            setStatusFilter(e.target.value as InventoryStatus | '');
+          }}
           options={[
             { label: 'Tất cả trạng thái', value: '' },
-            ...INVENTORY_STATUSES.map((status) => ({ label: labelOf(INVENTORY_STATUS_LABELS, status), value: status })),
+            ...INVENTORY_STATUSES.map((status) => ({
+              label: labelOf(INVENTORY_STATUS_LABELS, status),
+              value: status,
+            })),
           ]}
         />
         <div className="flex items-end">
-          <Button variant="secondary" size="sm" onClick={applyFilters} className="h-9 w-full">
-            Áp dụng
+          <Button variant="secondary" size="sm" onClick={reload} className="h-9 w-full">
+            Làm mới
           </Button>
         </div>
       </section>
@@ -422,59 +461,95 @@ function InventoryItems() {
       ) : error ? (
         <AdminError message={error} onRetry={reload} />
       ) : items.length === 0 ? (
-        <AdminEmpty title="Chưa có mục kho nào" />
+        <AdminEmpty title="Chưa có tài khoản nào trong kho" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[820px] text-left text-[13px]">
+          <table className="w-full min-w-[960px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
                 <th className="px-4 py-3 font-semibold">ID</th>
-                <th className="px-4 py-3 font-semibold">ID phân loại</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 font-semibold">Kho</th>
+                <th className="px-4 py-3 font-semibold">Ảnh xem trước</th>
+                <th className="px-4 py-3 text-right font-semibold">Giá bán</th>
                 <th className="px-4 py-3 text-right font-semibold">Giá vốn</th>
-                <th className="px-4 py-3 font-semibold">Sản phẩm trong đơn</th>
+                <th className="px-4 py-3 font-semibold">Trạng thái</th>
                 <th className="px-4 py-3 font-semibold">Ngày bán</th>
                 <th className="px-4 py-3 font-semibold">Ngày tạo</th>
                 <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {items.map((item) => (
-                <tr key={item.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
-                    <ShortId value={item.id} />
-                  </td>
-                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
-                    <ShortId value={item.productVariantId} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      tone={inventoryStatusTone(item.status)}
-                      label={labelOf(INVENTORY_STATUS_LABELS, item.status)}
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-[12px] text-amber-300">
-                    {item.costPrice ? formatCurrency(item.costPrice) : '-'}
-                  </td>
-                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
-                    <ShortId value={item.orderItemId} />
-                  </td>
-                  <td className="px-4 py-3 text-[#94A3B8]">
-                    {item.soldAt ? formatDateTime(item.soldAt) : '-'}
-                  </td>
-                  <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(item.createdAt)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-3">
-                      <button type="button" onClick={() => void openItem(item, 'detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                        Xem
-                      </button>
-                      <button type="button" onClick={() => void openItem(item, 'edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                        Sửa
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {items.map((item) => {
+                const imgCount = item.previewImages?.length ?? 0;
+                const priceOk = Number(item.price) > 0;
+                return (
+                  <tr key={item.id} className="hover:bg-white/[0.02]">
+                    <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                      <ShortId value={item.id} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-[#DCE4F8]">
+                        {item.product?.name ?? <ShortId value={item.productId} />}
+                      </div>
+                      {item.publicMetadata?.niche && (
+                        <div className="text-[11px] text-[#7F8BA5]">
+                          {item.publicMetadata.niche} · {item.publicMetadata.followerCount ?? 0} flw
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {imgCount > 0 ? (
+                        <div className="flex items-center gap-2">
+                          <img
+                            src={item.previewImages[0]}
+                            alt=""
+                            className="h-9 w-9 rounded-lg border border-white/10 object-cover"
+                          />
+                          <span className="text-xs font-semibold text-emerald-300">{imgCount} ảnh</span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                          Chưa có ảnh
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[12px] font-bold text-sky-300">
+                      {priceOk ? formatCurrency(item.price) : <span className="text-amber-300">0₫</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[12px] text-amber-300">
+                      {item.costPrice ? formatCurrency(item.costPrice) : '-'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        tone={inventoryStatusTone(item.status)}
+                        label={labelOf(INVENTORY_STATUS_LABELS, item.status)}
+                      />
+                    </td>
+                    <td className="px-4 py-3 text-[#94A3B8]">
+                      {item.soldAt ? formatDateTime(item.soldAt) : '-'}
+                    </td>
+                    <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(item.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-3">
+                        <button
+                          type="button"
+                          onClick={() => void openItem(item, 'detail')}
+                          className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
+                        >
+                          Xem
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openItem(item, 'edit')}
+                          className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
+                        >
+                          Sửa / Ảnh / Giá
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -484,7 +559,13 @@ function InventoryItems() {
 
       <AdminModal
         open={modalMode !== null}
-        title={modalMode === 'create' ? 'Thêm vào kho' : modalMode === 'edit' ? 'Sửa mục kho' : 'Chi tiết mục kho'}
+        title={
+          modalMode === 'create'
+            ? 'Thêm tài khoản TikTok vào kho'
+            : modalMode === 'edit'
+              ? 'Cập nhật tài khoản kho'
+              : 'Chi tiết tài khoản kho'
+        }
         onClose={() => setModalMode(null)}
         footer={
           modalMode === 'detail' ? undefined : (
@@ -500,7 +581,7 @@ function InventoryItems() {
         }
       >
         {modalMode === 'detail' && selected ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {modalError && (
               <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
                 {modalError}
@@ -509,10 +590,11 @@ function InventoryItems() {
             <AdminDetailGrid
               items={[
                 { label: 'ID', value: <ShortId value={selected.id} /> },
-                { label: 'ID phân loại', value: <ShortId value={selected.productVariantId} /> },
-                { label: 'Trạng thái', value: labelOf(INVENTORY_STATUS_LABELS, selected.status) },
+                { label: 'Kho', value: selected.product?.name ?? <ShortId value={selected.productId} /> },
+                { label: 'Giá bán', value: formatCurrency(selected.price) },
                 { label: 'Giá vốn', value: selected.costPrice ? formatCurrency(selected.costPrice) : null },
-                { label: 'ID sản phẩm trong đơn', value: <ShortId value={selected.orderItemId} /> },
+                { label: 'Trạng thái', value: labelOf(INVENTORY_STATUS_LABELS, selected.status) },
+                { label: 'ID dòng đơn', value: <ShortId value={selected.orderItemId} /> },
                 { label: 'Giữ chỗ đến', value: selected.reservedUntil ? formatDateTime(selected.reservedUntil) : null },
                 { label: 'Ngày bán', value: selected.soldAt ? formatDateTime(selected.soldAt) : null },
                 { label: 'Thông tin công khai', value: stringifyJson(selected.publicMetadata) },
@@ -520,6 +602,23 @@ function InventoryItems() {
                 { label: 'Cập nhật lúc', value: formatDateTime(selected.updatedAt) },
               ]}
             />
+            {selected.previewImages?.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold uppercase text-[#94A3B8]">
+                  Ảnh xem trước ({selected.previewImages.length})
+                </span>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {selected.previewImages.map((url, idx) => (
+                    <img
+                      key={`${url}-${idx}`}
+                      src={url}
+                      alt={`Preview ${idx + 1}`}
+                      className="aspect-[4/3] w-full rounded-lg border border-white/10 object-cover"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -529,64 +628,77 @@ function InventoryItems() {
               </div>
             )}
 
+            <div className="rounded-xl border border-sky-400/25 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-100 md:col-span-2">
+              Tài khoản sẽ tự động hiển thị lên sàn cho khách khi: <strong>Trạng thái = Còn hàng</strong>,{' '}
+              <strong>Giá bán &gt; 0</strong>, <strong>Kho đang bán (ACTIVE)</strong> và{' '}
+              <strong>có ít nhất 1 ảnh xem trước</strong>.
+            </div>
+
+            {isLockedStatus && (
+              <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 md:col-span-2">
+                Tài khoản đang ở trạng thái <strong>{labelOf(INVENTORY_STATUS_LABELS, selected.status)}</strong>,
+                hệ thống khóa chỉnh sửa Kho, Giá bán và Ảnh xem trước.
+              </div>
+            )}
+
             <AdminSelectField
-              label="Sản phẩm"
+              label="Kho sản phẩm"
               value={form.productId}
-              onChange={(e) => {
-                resetContent();
-                const nextProductId = e.target.value;
-                const nextProduct = productOptions.find((p) => p.id === nextProductId);
-                setForm((current) => ({
-                  ...current,
-                  productId: nextProductId,
-                  productVariantId: nextProduct?.variants[0]?.id ?? '',
-                }));
-              }}
+              disabled={saving || isLockedStatus}
+              onChange={(e) => setForm((current) => ({ ...current, productId: e.target.value }))}
               options={productSelectOptions}
             />
 
-            <AdminSelectField
-              label="Phân loại"
-              value={form.productVariantId}
-              onChange={(e) => setForm((current) => ({ ...current, productVariantId: e.target.value }))}
-              options={variantSelectOptions}
+            <AdminField
+              label="Giá bán (VND)"
+              placeholder="VD: 120000"
+              inputMode="decimal"
+              disabled={saving || isLockedStatus}
+              value={form.price}
+              onChange={(e) => setForm((current) => ({ ...current, price: e.target.value }))}
             />
-
-            {selectedProduct && (
-              <fieldset disabled={saving} className="grid min-w-0 gap-3 rounded-xl border border-white/10 p-4 md:col-span-2">
-                <legend className="px-2 text-sm font-bold">Hiển thị trên cửa hàng</legend>
-                <p className="text-xs text-slate-400 md:col-span-2">
-                  Khi lưu, ảnh và mô tả sẽ áp dụng cho tất cả phân loại của {selectedProduct.name}.
-                </p>
-                <ProductImages key={selectedProduct.id} original={selectedProduct.imageUrls ?? []} draft={photos} onChange={setPhotos} disabled={saving} />
-                <AdminTextAreaField className="md:col-span-2" label="Mô tả công khai"
-                  value={description ?? selectedProduct.description ?? ''}
-                  onChange={event => setDescription(event.target.value)} />
-              </fieldset>
-            )}
 
             {modalMode === 'edit' && (
               <AdminSelectField
                 label="Trạng thái"
                 value={form.status}
+                disabled={saving}
                 onChange={(e) => setForm((current) => ({ ...current, status: e.target.value as InventoryStatus }))}
-                options={INVENTORY_STATUSES.map((status) => ({ label: labelOf(INVENTORY_STATUS_LABELS, status), value: status }))}
+                options={INVENTORY_STATUSES.map((status) => ({
+                  label: labelOf(INVENTORY_STATUS_LABELS, status),
+                  value: status,
+                }))}
               />
             )}
 
             <AdminField
               className={modalMode === 'edit' ? '' : 'md:col-span-2'}
               label="Giá vốn (VND, tùy chọn)"
-              placeholder="VD: 25000"
+              placeholder="VD: 50000"
               inputMode="decimal"
+              disabled={saving}
               value={form.costPrice}
               onChange={(e) => setForm((current) => ({ ...current, costPrice: e.target.value }))}
             />
+
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                Ảnh thông tin tài khoản (Preview Images)
+              </span>
+              <ProductImages
+                key={selected?.id ?? 'create'}
+                original={modalMode === 'edit' ? (selected?.previewImages ?? []) : []}
+                draft={previewDraft}
+                onChange={setPreviewDraft}
+                disabled={saving || isLockedStatus}
+              />
+            </div>
 
             <AdminField
               label="Số người theo dõi"
               type="number"
               min={0}
+              disabled={saving}
               value={form.followerCount}
               onChange={(e) => setForm((current) => ({ ...current, followerCount: e.target.value }))}
             />
@@ -594,13 +706,16 @@ function InventoryItems() {
               label="Số video"
               type="number"
               min={0}
+              disabled={saving}
               value={form.videoCount}
               onChange={(e) => setForm((current) => ({ ...current, videoCount: e.target.value }))}
             />
             <AdminField
               className="md:col-span-2"
-              label="Chủ đề kênh"
+              label="Chủ đề kênh (niche)"
               maxLength={100}
+              placeholder="VD: Du lịch, Ẩm thực, Gaming..."
+              disabled={saving}
               value={form.niche}
               onChange={(e) => setForm((current) => ({ ...current, niche: e.target.value }))}
             />
@@ -609,7 +724,7 @@ function InventoryItems() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
-                    Thông tin đăng nhập bàn giao
+                    Thông tin đăng nhập bàn giao (Mã hóa AES-256)
                   </span>
                   {modalMode === 'edit' && (
                     <p className="mt-0.5 text-[11px] text-[#64748B]">
@@ -630,7 +745,11 @@ function InventoryItems() {
 
               {form.useRawPayload ? (
                 <AdminTextAreaField
-                  label={modalMode === 'create' ? 'Payload tài khoản (JSON)' : 'Payload tài khoản (JSON, để trống nếu không đổi)'}
+                  label={
+                    modalMode === 'create'
+                      ? 'Payload tài khoản (JSON)'
+                      : 'Payload tài khoản (JSON, để trống nếu không đổi)'
+                  }
                   placeholder='{"username": "...", "password": "..."}'
                   value={form.payload}
                   onChange={(e) => setForm((current) => ({ ...current, payload: e.target.value }))}
@@ -670,7 +789,7 @@ function InventoryItems() {
 
             <AdminTextAreaField
               className="md:col-span-2"
-              label="Dữ liệu bổ sung (JSON, không bắt buộc)"
+              label="Dữ liệu bổ sung nội bộ (JSON, không bắt buộc)"
               value={form.metadata}
               onChange={(e) => setForm((current) => ({ ...current, metadata: e.target.value }))}
             />
@@ -682,10 +801,12 @@ function InventoryItems() {
         open={bulkImportOpen}
         onClose={() => setBulkImportOpen(false)}
         products={productOptions}
-        defaultProductId={productOptions[0]?.id}
-        defaultVariantId={appliedVariantFilter || productOptions[0]?.variants[0]?.id}
+        defaultProductId={productFilter || productOptions[0]?.id}
         onImported={(res) => {
-          setImportNotice(`Đã nhập thành công ${res.importedCount} tài khoản TikTok vào kho.`);
+          catalogApi.clearCache();
+          setImportNotice(
+            `Đã nhập thành công ${res.importedCount} tài khoản TikTok vào kho. Đừng quên tải ảnh xem trước (previewImages) cho từng tài khoản để hiển thị lên sàn.`,
+          );
           reload();
         }}
       />

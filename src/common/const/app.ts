@@ -1,10 +1,9 @@
-import { useMockApi } from './mock';
-
 export const APP_CONSTANTS = {
   PAGE_SIZE: 12,
   STORAGE_KEYS: {
     ACCESS_TOKEN: 'mmo_access_token',
     REFRESH_TOKEN: 'mmo_refresh_token',
+    PENDING_CART_ITEMS: 'pending_cart_items',
     // Giỏ hàng cũ lưu ở máy khách; chỉ còn dùng để dọn dữ liệu.
     LEGACY_CART_STATE: 'mmo_cart_state',
   },
@@ -37,5 +36,5 @@ export const APP_CONSTANTS = {
 } as const;
 
 export const FEATURE_FLAGS = {
-  CASHBACK: useMockApi || import.meta.env.VITE_ENABLE_CASHBACK === 'true',
+  CASHBACK: import.meta.env.VITE_ENABLE_CASHBACK === 'true',
 } as const;

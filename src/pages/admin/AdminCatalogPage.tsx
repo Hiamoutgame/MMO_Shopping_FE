@@ -7,25 +7,18 @@ import type {
   AdminCategoryDto,
   AdminProductDto,
   AdminProductQuery,
-  AdminVariantDto,
   CreateProductRequest,
-  CreateVariantRequest,
-  FulfillmentType,
   ProductStatus,
   UpdateProductRequest,
-  UpdateVariantRequest,
-  VariantStatus,
 } from '../../common/models/admin';
 import {
   getAdminErrorMessage,
   optionalNumber,
   optionalString,
 } from '../../common/libs/adminForm';
-import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
-import { booleanTone, orderStatusTone } from '../../common/libs/adminStatus';
+import { formatDateTime } from '../../common/libs/formatter';
+import { orderStatusTone } from '../../common/libs/adminStatus';
 import {
-  CATALOG_ACTIVE_STATUS_LABELS,
-  FULFILLMENT_TYPE_LABELS,
   labelOf,
   PRODUCT_STATUS_LABELS,
 } from '../../common/libs/labels';
@@ -46,8 +39,6 @@ import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
 const PRODUCT_STATUSES: ProductStatus[] = ['ACTIVE', 'INACTIVE', 'DRAFT', 'ARCHIVED'];
-const VARIANT_STATUSES: VariantStatus[] = ['ACTIVE', 'INACTIVE'];
-const FULFILLMENT_TYPES: FulfillmentType[] = ['AUTO', 'MANUAL', 'EXTERNAL'];
 const TIKTOK_CATEGORY_SLUG = 'san-pham-tiktok';
 
 const FIXED_CATEGORY_FALLBACKS: Array<{ slug: string; name: string }> = [
@@ -55,13 +46,7 @@ const FIXED_CATEGORY_FALLBACKS: Array<{ slug: string; name: string }> = [
   { slug: 'san-pham-buff-tuong-tac', name: 'Sản phẩm Buff tương tác' },
 ];
 
-type ModalMode =
-  | 'product-create'
-  | 'product-edit'
-  | 'product-detail'
-  | 'variant-create'
-  | 'variant-edit'
-  | null;
+type ModalMode = 'product-create' | 'product-edit' | 'product-detail' | null;
 
 interface ProductFormState {
   name: string;
@@ -70,17 +55,8 @@ interface ProductFormState {
   imageUrls: string[];
   categoryIds: string[];
   primaryCategoryId: string;
+  warrantyDurationDays: string;
   status: ProductStatus;
-}
-
-interface VariantFormState {
-  sku: string;
-  name: string;
-  price: string;
-  currency: string;
-  status: VariantStatus;
-  fulfillmentType: FulfillmentType;
-  warrantyDays: string;
 }
 
 const emptyProductForm: ProductFormState = {
@@ -90,17 +66,8 @@ const emptyProductForm: ProductFormState = {
   imageUrls: [],
   categoryIds: [],
   primaryCategoryId: '',
-  status: 'DRAFT',
-};
-
-const emptyVariantForm: VariantFormState = {
-  sku: '',
-  name: '',
-  price: '',
-  currency: 'VND',
+  warrantyDurationDays: '7',
   status: 'ACTIVE',
-  fulfillmentType: 'AUTO',
-  warrantyDays: '',
 };
 
 function productToForm(product: AdminProductDto): ProductFormState {
@@ -111,55 +78,37 @@ function productToForm(product: AdminProductDto): ProductFormState {
     imageUrls: product.imageUrls ?? [],
     categoryIds: product.categories.map((category) => category.id),
     primaryCategoryId: product.primaryCategory?.id || '',
+    warrantyDurationDays:
+      product.warrantyDurationDays === null || product.warrantyDurationDays === undefined
+        ? ''
+        : String(product.warrantyDurationDays),
     status: product.status,
   };
 }
 
-function variantToForm(variant: AdminVariantDto): VariantFormState {
-  return {
-    sku: variant.sku,
-    name: variant.name,
-    price: variant.price,
-    currency: variant.currency,
-    status: variant.status,
-    fulfillmentType: variant.fulfillmentType,
-    warrantyDays: variant.warrantyDays === null ? '' : String(variant.warrantyDays),
-  };
-}
-
 function toProductPayload(form: ProductFormState): CreateProductRequest | UpdateProductRequest {
+  const name = optionalString(form.name);
+  if (!name) {
+    throw new Error('Vui lòng nhập tên Kho sản phẩm.');
+  }
+  const warrantyNum = optionalNumber(form.warrantyDurationDays);
+  if (
+    form.warrantyDurationDays.trim() !== '' &&
+    (warrantyNum === undefined || !Number.isInteger(warrantyNum) || warrantyNum < 0)
+  ) {
+    throw new Error('Thời hạn bảo hành phải là số nguyên >= 0 (ngày).');
+  }
   const categoryIds = Array.from(new Set(form.categoryIds.filter(Boolean)));
   const primaryId = form.primaryCategoryId.trim();
   return {
-    name: optionalString(form.name),
+    name,
     slug: optionalString(form.slug),
     description: form.description.trim(),
     imageUrls: form.imageUrls,
     categoryIds,
     primaryCategoryId: primaryId && categoryIds.includes(primaryId) ? primaryId : null,
+    warrantyDurationDays: warrantyNum ?? null,
     status: form.status,
-  };
-}
-
-function toCreateVariantPayload(form: VariantFormState): CreateVariantRequest {
-  return {
-    sku: form.sku.trim(),
-    name: form.name.trim(),
-    price: form.price.trim(),
-    currency: optionalString(form.currency),
-    status: form.status,
-    fulfillmentType: form.fulfillmentType,
-    warrantyDays: optionalNumber(form.warrantyDays) ?? null,
-  };
-}
-
-function toUpdateVariantPayload(form: VariantFormState): UpdateVariantRequest {
-  return {
-    name: optionalString(form.name),
-    price: optionalString(form.price),
-    status: form.status,
-    fulfillmentType: form.fulfillmentType,
-    warrantyDays: optionalNumber(form.warrantyDays) ?? null,
   };
 }
 
@@ -178,13 +127,10 @@ export default function AdminCatalogPage() {
   const [modalMode, setModalMode] = useState<ModalMode>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<AdminProductDto | null>(null);
-  const [selectedVariant, setSelectedVariant] = useState<AdminVariantDto | null>(null);
   const [productForm, setProductForm] = useState<ProductFormState>(emptyProductForm);
-  const [variantForm, setVariantForm] = useState<VariantFormState>(emptyVariantForm);
   const [photos, setPhotos] = useState<(File | string)[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<AdminProductDto | null>(null);
-  const [deletingVariant, setDeletingVariant] = useState<AdminVariantDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
@@ -213,14 +159,14 @@ export default function AdminCatalogPage() {
       .products(query)
       .then((res) => {
         if (!cancelled) {
-          // Ẩn sản phẩm nội bộ buff-* để chỉ quản lý Sản phẩm TikTok tại đây.
+          // Ẩn sản phẩm nội bộ buff-* để chỉ quản lý Kho TikTok tại đây.
           setProducts(res.items.filter((item) => !item.slug.startsWith('buff-')));
           setTotalPages(res.totalPages);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách sản phẩm.'));
+        if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách Kho.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -268,7 +214,7 @@ export default function AdminCatalogPage() {
       setSelectedProduct(res.product);
       setProductForm(productToForm(res.product));
     } catch (err) {
-      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết sản phẩm.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết Kho.'));
     }
   };
 
@@ -287,69 +233,22 @@ export default function AdminCatalogPage() {
       setModalMode(null);
       reload();
     } catch (err) {
-      setModalError(getAdminErrorMessage(err, 'Không thể lưu sản phẩm.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const openVariantCreate = (product: AdminProductDto) => {
-    setSelectedProduct(product);
-    setSelectedVariant(null);
-    setModalError(null);
-    setVariantForm(emptyVariantForm);
-    setModalMode('variant-create');
-  };
-
-  const openVariantEdit = (product: AdminProductDto, variant: AdminVariantDto) => {
-    setSelectedProduct(product);
-    setSelectedVariant(variant);
-    setModalError(null);
-    setVariantForm(variantToForm(variant));
-    setModalMode('variant-edit');
-  };
-
-  const saveVariant = async () => {
-    if (!selectedProduct) return;
-    setSaving(true);
-    setModalError(null);
-    try {
-      if (modalMode === 'variant-create') {
-        await adminCatalogApi.createVariant(selectedProduct.id, toCreateVariantPayload(variantForm));
-      } else if (modalMode === 'variant-edit' && selectedVariant) {
-        await adminCatalogApi.updateVariant(selectedVariant.id, toUpdateVariantPayload(variantForm));
-      }
-      const res = await adminCatalogApi.product(selectedProduct.id);
-      setSelectedProduct(res.product);
-      setProducts((current) =>
-        current.map((product) => (product.id === res.product.id ? res.product : product)),
-      );
-      setModalMode('product-detail');
-    } catch (err) {
-      setModalError(getAdminErrorMessage(err, 'Không thể lưu phân loại.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể lưu Kho sản phẩm.'));
     } finally {
       setSaving(false);
     }
   };
 
   const confirmDelete = async () => {
+    if (!deletingProduct) return;
     setDeleteLoading(true);
     try {
-      if (deletingVariant && selectedProduct) {
-        await adminCatalogApi.deleteVariant(deletingVariant.id);
-        const res = await adminCatalogApi.product(selectedProduct.id);
-        setSelectedProduct(res.product);
-        setProducts((current) =>
-          current.map((product) => (product.id === res.product.id ? res.product : product)),
-        );
-      } else if (deletingProduct) {
-        await adminCatalogApi.deleteProduct(deletingProduct.id);
-        reload();
-      }
+      await adminCatalogApi.deleteProduct(deletingProduct.id);
+      catalogApi.clearCache();
+      reload();
       setDeletingProduct(null);
-      setDeletingVariant(null);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Không thể xóa mục đã chọn.'));
+      setError(getAdminErrorMessage(err, 'Không thể xóa Kho đã chọn.'));
     } finally {
       setDeleteLoading(false);
     }
@@ -391,9 +290,7 @@ export default function AdminCatalogPage() {
     });
   };
 
-  const isProductModal =
-    modalMode === 'product-create' || modalMode === 'product-edit' || modalMode === 'product-detail';
-  const isVariantModal = modalMode === 'variant-create' || modalMode === 'variant-edit';
+  const isProductModal = modalMode !== null;
 
   const fixedCategoryBadges =
     categoryOptions.length > 0
@@ -404,13 +301,13 @@ export default function AdminCatalogPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Sản phẩm TikTok</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Kho sản phẩm TikTok</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Quản lý sản phẩm TikTok và các phân loại bán. Dịch vụ Buff tương tác được quản lý riêng ở mục Buff tương tác.
+            Mỗi Kho gom nhóm các tài khoản TikTok cùng chủ đề và thời hạn bảo hành chung. Giá bán được cấu hình riêng trên từng tài khoản trong tab Tài khoản kho.
           </p>
         </div>
         <Button size="sm" onClick={openCreateProduct}>
-          Tạo sản phẩm
+          Tạo Kho mới
         </Button>
       </header>
 
@@ -435,7 +332,7 @@ export default function AdminCatalogPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-          placeholder="tên, đường dẫn, SKU"
+          placeholder="tên, đường dẫn (slug)"
         />
         <AdminSelectField
           label="Trạng thái"
@@ -467,17 +364,18 @@ export default function AdminCatalogPage() {
       ) : error ? (
         <AdminError message={error} onRetry={reload} />
       ) : products.length === 0 ? (
-        <AdminEmpty title="Chưa có sản phẩm" />
+        <AdminEmpty title="Chưa có Kho sản phẩm" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
           <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
                 <th className="px-4 py-3 font-semibold">ID</th>
-                <th className="px-4 py-3 font-semibold">Tên</th>
+                <th className="px-4 py-3 font-semibold">Tên Kho</th>
                 <th className="px-4 py-3 font-semibold">Đường dẫn (slug)</th>
                 <th className="px-4 py-3 font-semibold">Danh mục</th>
-                <th className="px-4 py-3 font-semibold">Phân loại</th>
+                <th className="px-4 py-3 font-semibold">Bảo hành</th>
+                <th className="px-4 py-3 font-semibold">Đang bán / Tổng kho</th>
                 <th className="px-4 py-3 font-semibold">Trạng thái</th>
                 <th className="px-4 py-3 font-semibold">Cập nhật lúc</th>
                 <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
@@ -489,32 +387,48 @@ export default function AdminCatalogPage() {
                   <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
                     <ShortId value={product.id} />
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="text-[#DCE4F8]">{product.name}</div>
-                    <div className="text-[11px] text-[#566079]">
-                      {product.variants.length
-                        ? formatCurrency(product.variants[0].price)
-                        : 'Chưa có giá'}
-                    </div>
-                  </td>
+                  <td className="px-4 py-3 font-semibold text-[#DCE4F8]">{product.name}</td>
                   <td className="px-4 py-3 text-[#94A3B8]">{product.slug}</td>
                   <td className="px-4 py-3 text-[#94A3B8]">
                     {product.primaryCategory?.name || product.categories[0]?.name || '-'}
                   </td>
-                  <td className="px-4 py-3 text-[#DCE4F8]">{product.variants.length}</td>
+                  <td className="px-4 py-3 text-[#DCE4F8]">
+                    {product.warrantyDurationDays !== null && product.warrantyDurationDays !== undefined
+                      ? `${product.warrantyDurationDays} ngày`
+                      : 'Không bảo hành'}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[#DCE4F8]">
+                    <span className="text-emerald-300">{product.availableCount ?? 0}</span>
+                    <span className="text-[#566079]"> / {product.inventoryCount ?? 0}</span>
+                  </td>
                   <td className="px-4 py-3">
-                    <StatusBadge tone={orderStatusTone(product.status)} label={labelOf(PRODUCT_STATUS_LABELS, product.status)} />
+                    <StatusBadge
+                      tone={orderStatusTone(product.status)}
+                      label={labelOf(PRODUCT_STATUS_LABELS, product.status)}
+                    />
                   </td>
                   <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(product.updatedAt)}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-3">
-                      <button type="button" onClick={() => void openProduct(product, 'product-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => void openProduct(product, 'product-detail')}
+                        className="text-[12px] font-bold text-[#0EA5FF] hover:underline cursor-pointer"
+                      >
                         Xem
                       </button>
-                      <button type="button" onClick={() => void openProduct(product, 'product-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => void openProduct(product, 'product-edit')}
+                        className="text-[12px] font-bold text-[#35FFB1] hover:underline cursor-pointer"
+                      >
                         Sửa
                       </button>
-                      <button type="button" onClick={() => setDeletingProduct(product)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
+                      <button
+                        type="button"
+                        onClick={() => setDeletingProduct(product)}
+                        className="text-[12px] font-bold text-[#FF5C5C] hover:underline cursor-pointer"
+                      >
                         Xóa
                       </button>
                     </div>
@@ -530,7 +444,13 @@ export default function AdminCatalogPage() {
 
       <AdminModal
         open={isProductModal}
-        title={modalMode === 'product-create' ? 'Tạo sản phẩm' : modalMode === 'product-edit' ? 'Sửa sản phẩm' : 'Chi tiết sản phẩm'}
+        title={
+          modalMode === 'product-create'
+            ? 'Tạo Kho sản phẩm'
+            : modalMode === 'product-edit'
+              ? 'Sửa Kho sản phẩm'
+              : 'Chi tiết Kho sản phẩm'
+        }
         onClose={() => {
           setModalMode(null);
           setModalError(null);
@@ -559,71 +479,85 @@ export default function AdminCatalogPage() {
             <AdminDetailGrid
               items={[
                 { label: 'ID', value: <ShortId value={selectedProduct.id} /> },
-                { label: 'Tên', value: selectedProduct.name },
+                { label: 'Tên Kho', value: selectedProduct.name },
                 { label: 'Đường dẫn (slug)', value: selectedProduct.slug },
                 { label: 'Trạng thái', value: labelOf(PRODUCT_STATUS_LABELS, selectedProduct.status) },
+                {
+                  label: 'Bảo hành',
+                  value:
+                    selectedProduct.warrantyDurationDays !== null &&
+                    selectedProduct.warrantyDurationDays !== undefined
+                      ? `${selectedProduct.warrantyDurationDays} ngày`
+                      : 'Không bảo hành',
+                },
+                {
+                  label: 'Tồn kho đang bán / tổng',
+                  value: `${selectedProduct.availableCount ?? 0} / ${selectedProduct.inventoryCount ?? 0}`,
+                },
                 { label: 'Danh mục chính', value: selectedProduct.primaryCategory?.name },
+                { label: 'Mô tả', value: selectedProduct.description },
                 { label: 'Cập nhật lúc', value: formatDateTime(selectedProduct.updatedAt) },
               ]}
             />
-            <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[14px] font-bold text-white">Phân loại</h3>
-                <Button size="sm" onClick={() => openVariantCreate(selectedProduct)}>
-                  Tạo phân loại
-                </Button>
-              </div>
-              <div className="overflow-x-auto rounded-xl border border-white/10">
-                <table className="w-full min-w-[700px] text-left text-[12px]">
-                  <thead className="bg-[#07080D] text-[10px] uppercase text-[#566079]">
-                    <tr>
-                      <th className="px-3 py-2">ID</th>
-                      <th className="px-3 py-2">SKU</th>
-                      <th className="px-3 py-2">Tên</th>
-                      <th className="px-3 py-2">Giá</th>
-                      <th className="px-3 py-2">Cách giao hàng</th>
-                      <th className="px-3 py-2">Trạng thái</th>
-                      <th className="px-3 py-2 text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {selectedProduct.variants.map((variant) => (
-                      <tr key={variant.id}>
-                        <td className="px-3 py-2 text-[#94A3B8]">
-                          <ShortId value={variant.id} />
-                        </td>
-                        <td className="px-3 py-2 font-mono text-[#94A3B8]">{variant.sku}</td>
-                        <td className="px-3 py-2 text-[#DCE4F8]">{variant.name}</td>
-                        <td className="px-3 py-2 font-mono text-[#DCE4F8]">{formatCurrency(variant.price)}</td>
-                        <td className="px-3 py-2 text-[#94A3B8]">{labelOf(FULFILLMENT_TYPE_LABELS, variant.fulfillmentType)}</td>
-                        <td className="px-3 py-2">
-                          <StatusBadge tone={booleanTone(variant.status === 'ACTIVE')} label={labelOf(CATALOG_ACTIVE_STATUS_LABELS, variant.status)} />
-                        </td>
-                        <td className="px-3 py-2">
-                          <div className="flex justify-end gap-3">
-                            <button type="button" onClick={() => openVariantEdit(selectedProduct, variant)} className="font-bold text-[#35FFB1] hover:underline">
-                              Sửa
-                            </button>
-                            <button type="button" onClick={() => setDeletingVariant(variant)} className="font-bold text-[#FF5C5C] hover:underline">
-                              Xóa
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Tên" value={productForm.name} onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminField label="Đường dẫn (slug)" value={productForm.slug} onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))} />
-            <AdminSelectField label="Trạng thái" value={productForm.status} onChange={(e) => setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))} options={PRODUCT_STATUSES.map((status) => ({ label: labelOf(PRODUCT_STATUS_LABELS, status), value: status }))} />
-            <AdminSelectField label="Danh mục chính" value={productForm.primaryCategoryId} onChange={(e) => setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))} options={primaryCategorySelectOptions} />
-            <AdminTextAreaField className="md:col-span-2" label="Mô tả" value={productForm.description} onChange={(e) => setProductForm((current) => ({ ...current, description: e.target.value }))} />
-            <ProductImages original={productForm.imageUrls} draft={photos} onChange={setPhotos} disabled={saving} />
+            <AdminField
+              label="Tên Kho"
+              placeholder="VD: TikTok · Kênh du lịch"
+              value={productForm.name}
+              onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))}
+            />
+            <AdminField
+              label="Đường dẫn (slug, tùy chọn)"
+              placeholder="Tự sinh từ tên nếu để trống"
+              value={productForm.slug}
+              onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))}
+            />
+            <AdminSelectField
+              label="Trạng thái"
+              value={productForm.status}
+              onChange={(e) =>
+                setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))
+              }
+              options={PRODUCT_STATUSES.map((status) => ({
+                label: labelOf(PRODUCT_STATUS_LABELS, status),
+                value: status,
+              }))}
+            />
+            <AdminField
+              label="Thời hạn bảo hành (ngày)"
+              type="number"
+              min={0}
+              placeholder="Để trống = không bảo hành"
+              value={productForm.warrantyDurationDays}
+              onChange={(e) =>
+                setProductForm((current) => ({ ...current, warrantyDurationDays: e.target.value }))
+              }
+            />
+            <AdminSelectField
+              className="md:col-span-2"
+              label="Danh mục chính"
+              value={productForm.primaryCategoryId}
+              onChange={(e) =>
+                setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))
+              }
+              options={primaryCategorySelectOptions}
+            />
+            <AdminTextAreaField
+              className="md:col-span-2"
+              label="Mô tả Kho"
+              value={productForm.description}
+              onChange={(e) =>
+                setProductForm((current) => ({ ...current, description: e.target.value }))
+              }
+            />
+            <ProductImages
+              original={productForm.imageUrls}
+              draft={photos}
+              onChange={setPhotos}
+              disabled={saving}
+            />
             <div className="flex flex-col gap-2 md:col-span-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
                 Danh mục áp dụng
@@ -658,53 +592,14 @@ export default function AdminCatalogPage() {
         )}
       </AdminModal>
 
-      <AdminModal
-        open={isVariantModal}
-        title={modalMode === 'variant-create' ? 'Tạo phân loại' : 'Sửa phân loại'}
-        onClose={() => {
-          setModalMode('product-detail');
-          setModalError(null);
-        }}
-        footer={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setModalMode('product-detail')} disabled={saving}>
-              Hủy
-            </Button>
-            <Button size="sm" onClick={() => void saveVariant()} disabled={saving}>
-              {saving ? 'Đang lưu...' : 'Lưu'}
-            </Button>
-          </>
-        }
-      >
-        {modalError && (
-          <p role="alert" className="mb-3 text-[13px] font-semibold text-[#FF5C5C]">
-            {modalError}
-          </p>
-        )}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {modalMode === 'variant-create' && (
-            <AdminField label="SKU" value={variantForm.sku} onChange={(e) => setVariantForm((current) => ({ ...current, sku: e.target.value }))} />
-          )}
-          <AdminField label="Tên" value={variantForm.name} onChange={(e) => setVariantForm((current) => ({ ...current, name: e.target.value }))} />
-          <AdminField label="Giá" value={variantForm.price} onChange={(e) => setVariantForm((current) => ({ ...current, price: e.target.value }))} />
-          <AdminField label="Tiền tệ" value={variantForm.currency} onChange={(e) => setVariantForm((current) => ({ ...current, currency: e.target.value }))} disabled={modalMode === 'variant-edit'} />
-          <AdminSelectField label="Trạng thái" value={variantForm.status} onChange={(e) => setVariantForm((current) => ({ ...current, status: e.target.value as VariantStatus }))} options={VARIANT_STATUSES.map((status) => ({ label: labelOf(CATALOG_ACTIVE_STATUS_LABELS, status), value: status }))} />
-          <AdminSelectField label="Cách giao hàng" value={variantForm.fulfillmentType} onChange={(e) => setVariantForm((current) => ({ ...current, fulfillmentType: e.target.value as FulfillmentType }))} options={FULFILLMENT_TYPES.map((type) => ({ label: labelOf(FULFILLMENT_TYPE_LABELS, type), value: type }))} />
-          <AdminField label="Số ngày bảo hành" value={variantForm.warrantyDays} onChange={(e) => setVariantForm((current) => ({ ...current, warrantyDays: e.target.value }))} />
-        </div>
-      </AdminModal>
-
       <ConfirmDialog
-        open={deletingProduct !== null || deletingVariant !== null}
-        title="Xóa mục đã chọn"
-        description={`Xác nhận xóa ${deletingProduct?.name || deletingVariant?.name || 'mục này'}?`}
+        open={deletingProduct !== null}
+        title="Xóa Kho đã chọn"
+        description={`Xác nhận xóa Kho "${deletingProduct?.name || ''}"?`}
         confirmLabel="Xóa"
         loading={deleteLoading}
         onConfirm={confirmDelete}
-        onCancel={() => {
-          setDeletingProduct(null);
-          setDeletingVariant(null);
-        }}
+        onCancel={() => setDeletingProduct(null)}
       />
     </div>
   );

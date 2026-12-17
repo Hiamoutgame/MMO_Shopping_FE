@@ -397,7 +397,7 @@ export default function PartnerApiPage() {
     ? serverBase
     : `${apiOrigin}${serverBase}`;
   const curlProducts = `curl -sS "${fullPartnerBase}/products" -H "X-API-Key: <YOUR_PARTNER_API_KEY>"`;
-  const curlCreateOrder = `curl -sS -X POST "${fullPartnerBase}/orders" -H "X-API-Key: <YOUR_PARTNER_API_KEY>" -H "Content-Type: application/json" -d '{"productVariantId":"<VARIANT_ID>","quantity":1,"partnerReference":"REF-001"}'`;
+  const curlCreateOrder = `curl -sS -X POST "${fullPartnerBase}/orders" -H "X-API-Key: <YOUR_PARTNER_API_KEY>" -H "Content-Type: application/json" -d '{"inventoryItemId":"<INVENTORY_ITEM_ID>","partnerReference":"REF-001"}'`;
 
   return (
     <PageContainer className="py-6 sm:py-8">

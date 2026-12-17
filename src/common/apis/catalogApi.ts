@@ -1,8 +1,10 @@
 import { httpClient } from './httpClient';
-import { useMockApi } from '../const/mock';
 import { API_PATHS } from '../const/apiPath';
 import type {
   CategoryDto,
+  ListingDetailDto,
+  ListingItemDto,
+  ListingQuery,
   ProductDetailDto,
   ProductListItemDto,
   ProductListQuery,
@@ -41,7 +43,7 @@ async function fetchWithDedupAndCache<T>(
   fetcher: () => Promise<T>,
   options?: CatalogRequestOptions
 ): Promise<T> {
-  const force = useMockApi || Boolean(options?.force);
+  const force = Boolean(options?.force);
 
   if (!force) {
     const cached = responseCache.get(key);
@@ -92,6 +94,19 @@ function buildProductListParams(query: ProductListQuery): Record<string, string 
   return params;
 }
 
+function buildListingParams(query: ListingQuery): Record<string, string | number> {
+  const params: Record<string, string | number> = {};
+  if (query.page) params.page = query.page;
+  if (query.pageSize) params.pageSize = query.pageSize;
+  if (query.productId) params.productId = query.productId;
+  if (query.categoryId) params.categoryId = query.categoryId;
+  if (query.search) params.search = query.search;
+  if (query.minPrice) params.minPrice = query.minPrice;
+  if (query.maxPrice) params.maxPrice = query.maxPrice;
+  if (query.sort) params.sort = query.sort;
+  return params;
+}
+
 export const catalogApi = {
   listCategories(options?: CatalogRequestOptions): Promise<PaginatedResponse<CategoryDto>> {
     return fetchWithDedupAndCache(
@@ -130,6 +145,35 @@ export const catalogApi = {
       `product:${id}`,
       PRODUCTS_TTL_MS,
       () => httpClient.get<ProductDetailDto>(API_PATHS.PRODUCTS.DETAIL(id)),
+      options
+    );
+  },
+
+  listListings(
+    query: ListingQuery = {},
+    options?: CatalogRequestOptions
+  ): Promise<PaginatedResponse<ListingItemDto>> {
+    const params = buildListingParams(query);
+    const cacheKey = `listings:${JSON.stringify(
+      Object.entries(params).sort(([a], [b]) => a.localeCompare(b))
+    )}`;
+
+    return fetchWithDedupAndCache(
+      cacheKey,
+      PRODUCTS_TTL_MS,
+      () =>
+        httpClient.get<PaginatedResponse<ListingItemDto>>(API_PATHS.LISTINGS.LIST, {
+          params,
+        }),
+      options
+    );
+  },
+
+  getListing(id: string, options?: CatalogRequestOptions): Promise<ListingDetailDto> {
+    return fetchWithDedupAndCache(
+      `listing:${id}`,
+      PRODUCTS_TTL_MS,
+      () => httpClient.get<ListingDetailDto>(API_PATHS.LISTINGS.DETAIL(id)),
       options
     );
   },

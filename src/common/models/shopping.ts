@@ -1,18 +1,23 @@
 import type { Money } from './common';
 import type { OrderStatus, PaymentStatus } from './admin';
+import type { ProductPublicMetadataDto } from './catalog';
 import type { OrderPaymentMethod } from '../../components/PaymentMethodBadge/PaymentMethodBadge';
 
 export interface CartItemDto {
   id: string;
-  productVariantId: string;
-  quantity: number;
-  availableQuantity: number;
-  isAvailable: boolean;
-  variant: {
+  inventoryItemId: string;
+  price: Money | null;
+  isPurchasable: boolean;
+  inventoryItem: {
+    previewImages: string[];
+    publicMetadata: ProductPublicMetadataDto | null;
+  } | null;
+  product: {
     id: string;
     name: string;
-    price: Money;
-    product: { id: string; name: string; slug: string; imageUrl: string | null } | null;
+    slug: string;
+    imageUrl: string | null;
+    warrantyDurationDays: number | null;
   } | null;
 }
 
@@ -30,8 +35,10 @@ export interface VoucherQuoteDto {
 
 export interface OrderItemDto {
   id: string;
+  productId?: string | null;
   productName: string;
-  variantName: string;
+  variantName: string | null;
+  sku?: string | null;
   unitPrice: Money;
   quantity: number;
   totalAmount: Money;
@@ -45,11 +52,12 @@ export interface OrderDto {
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  paymentMethod?: OrderPaymentMethod;
+  paymentMethod?: OrderPaymentMethod | 'SEPAY_DIRECT' | null;
   subtotal: Money;
   discountAmount: Money;
   totalAmount: Money;
   placedAt: string;
+  paidAt?: string | null;
   items: OrderItemDto[];
 }
 
@@ -60,6 +68,7 @@ export type QrOrderState =
   | 'EXPIRED';
 
 export interface DirectCheckoutRequest {
+  cartId?: string;
   email: string;
   paymentMethod: 'SEPAY_DIRECT';
   voucherCode?: string;

@@ -285,6 +285,7 @@ function AdminClaimResolveBody({
                           }`}
                         >
                           <span className="font-mono font-bold" title={stock.id}>
+                            {stock.product?.name ? `${stock.product.name} · ` : ''}
                             {formatShortId(stock.id)}
                             {niche}
                             {followers}

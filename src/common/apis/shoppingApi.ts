@@ -22,23 +22,26 @@ export const shoppingApi = {
 
   getCart: () => httpClient.get<{ cart: CartDto }>(API_PATHS.CART.GET),
 
-  addCartItem: (productVariantId: string, quantity: number) =>
-    httpClient.post<{ cart: CartDto }>(API_PATHS.CART.ADD_ITEM, { productVariantId, quantity }),
-
-  updateCartItem: (id: string, quantity: number) =>
-    httpClient.patch<{ cart: CartDto }>(API_PATHS.CART.UPDATE_ITEM(id), { quantity }),
+  addCartItem: (inventoryItemId: string) =>
+    httpClient.post<{ cart: CartDto }>(API_PATHS.CART.ADD_ITEM, { inventoryItemId }),
 
   removeCartItem: (id: string) =>
     httpClient.delete<{ deleted: boolean }>(API_PATHS.CART.REMOVE_ITEM(id)),
 
-  validateVoucher: (code: string) =>
-    httpClient.post<{ voucher: VoucherQuoteDto }>(API_PATHS.VOUCHERS.VALIDATE, { code }),
+  validateVoucher: (code: string, cartId?: string) =>
+    httpClient.post<{ voucher: VoucherQuoteDto }>(
+      API_PATHS.VOUCHERS.VALIDATE,
+      cartId ? { code, cartId } : { code },
+    ),
 
   /** idempotencyKey giữ nguyên khi bấm lại sau lỗi mạng để không trừ ví hai lần. */
-  checkout: (voucherCode: string | undefined, idempotencyKey: string) =>
+  checkout: (voucherCode: string | undefined, idempotencyKey: string, cartId?: string) =>
     httpClient.post<{ order: OrderDto }>(
       API_PATHS.CHECKOUT.CREATE,
-      voucherCode ? { voucherCode } : {},
+      {
+        ...(cartId ? { cartId } : {}),
+        ...(voucherCode ? { voucherCode } : {}),
+      },
       { idempotencyKey, timeout: CHECKOUT_TIMEOUT_MS },
     ),
 

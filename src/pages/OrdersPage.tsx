@@ -28,8 +28,10 @@ function extractCredential(payload: unknown, fallbackIndex: number): AccountCred
   if (payload && typeof payload === 'object') {
     const obj = payload as Record<string, unknown>;
     const username = String(obj.username ?? obj.user ?? obj.email ?? obj.login ?? `tai_khoan_${fallbackIndex + 1}`);
-    const password = String(obj.password ?? obj.pass ?? obj.pwd ?? '');
-    const twoFactor = String(obj.twoFactor ?? obj.twoFA ?? obj['2fa'] ?? obj.secret ?? '');
+    const password = String(obj.password ?? obj.pass ?? obj.pwd ?? obj.token ?? obj.accessToken ?? '');
+    const twoFactor = String(
+      obj.twoFactorSecret ?? obj.twoFactor ?? obj.twoFA ?? obj['2fa'] ?? obj.secret ?? '',
+    );
     return { username, password, twoFactor };
   }
   return { username: String(payload ?? ''), password: '', twoFactor: '' };
@@ -85,7 +87,7 @@ function OrderItemAccounts({ orderId, item }: { orderId: string; item: OrderItem
         <div>
           <p className="font-bold text-[#f1f5ff]">{item.productName}</p>
           <p className="text-sm text-[#9fb0d4]">
-            {item.variantName} × {item.quantity} · Chưa có thông tin bàn giao
+            {item.variantName ? `${item.variantName} · ` : ''}Chưa có thông tin bàn giao
           </p>
         </div>
         <span className="font-mono font-bold tabular-nums text-sky-300">
@@ -104,7 +106,7 @@ function OrderItemAccounts({ orderId, item }: { orderId: string; item: OrderItem
           orderItemId={item.id}
           index={idx}
           productName={item.productName}
-          variantName={item.variantName}
+          variantName={item.variantName ?? 'Tài khoản TikTok'}
           warrantyExpiresAt={item.warrantyExpiresAt}
           credential={extractCredential(payload, idx)}
         />
@@ -160,7 +162,8 @@ function OrderDetail({ orderId }: { orderId: string }) {
             </div>
           </header>
 
-          {order.status === 'PENDING' && order.paymentMethod === 'QR' && (
+          {order.status === 'PENDING' &&
+            (order.paymentMethod === 'QR' || order.paymentMethod === 'SEPAY_DIRECT') && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
               <span>Đơn hàng đang chờ thanh toán qua QR.</span>
               <Link to={generatePath(APP_CONSTANTS.ROUTES.ORDER_PAYMENT, { orderId: order.id })}>

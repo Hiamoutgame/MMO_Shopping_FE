@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { readApiError } from '../common/libs/apiError';
 import { registerSchema } from '../common/libs/validation';
 import { useAuthStore } from '../common/stores/useAuthStore';
+import { useCartStore } from '../common/stores/useCartStore';
 import { identityApi } from '../common/apis/identityApi';
 import { mapAuthAccountToUser } from '../common/mapping/identity';
 import type { ApiError } from '../common/models/common';
@@ -54,6 +55,10 @@ export default function RegisterPage() {
         refreshToken: tokens.refreshToken,
         expiresIn: tokens.expiresIn,
       });
+
+      if (user.role !== 'admin') {
+        await useCartStore.getState().syncPendingItems();
+      }
 
       const returnTo = searchParams.get('returnTo');
       const defaultRoute =
