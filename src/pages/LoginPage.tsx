@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { readApiError } from '../common/libs/apiError';
+import { safeReturnTo } from '../common/libs/returnTo';
 import { loginSchema } from '../common/libs/validation';
 import { useAuthStore } from '../common/stores/useAuthStore';
 import { identityApi } from '../common/apis/identityApi';
 import { mapAuthAccountToUser } from '../common/mapping/identity';
-import type { ApiError } from '../common/models/common';
 import { Button } from '../components/Button/Button';
 import { Input } from '../components/Input/Input';
 import { APP_CONSTANTS } from '../common/const/app';
@@ -45,13 +46,12 @@ export default function LoginPage() {
         expiresIn: tokens.expiresIn,
       });
 
-      const returnTo = searchParams.get('returnTo');
+      const returnTo = safeReturnTo(searchParams.get('returnTo'));
       const defaultRoute =
         user.role === 'admin' ? APP_CONSTANTS.ROUTES.ADMIN : APP_CONSTANTS.ROUTES.PRODUCTS;
       navigate(returnTo || defaultRoute, { replace: true });
     } catch (error) {
-      const apiError = error as ApiError;
-      setErrors({ password: apiError.message || 'Đăng nhập thất bại.' });
+      setErrors({ password: readApiError(error, 'Đăng nhập thất bại.') });
     } finally {
       setLoading(false);
     }

@@ -31,6 +31,7 @@ export const session = {
   clear(): void {
     storage.remove(APP_CONSTANTS.STORAGE_KEYS.ACCESS_TOKEN);
     storage.remove(APP_CONSTANTS.STORAGE_KEYS.REFRESH_TOKEN);
+    storage.remove('mmo_direct_qr_sessions_v1');
   },
 
   notifyExpired(): void {

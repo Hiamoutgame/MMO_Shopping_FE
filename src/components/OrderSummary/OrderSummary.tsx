@@ -1,34 +1,38 @@
+import { Link } from 'react-router-dom';
+import { APP_CONSTANTS } from '../../common/const/app';
 import { Button } from '../Button/Button';
 import { Input } from '../Input/Input';
 import { formatCurrency } from '../../common/libs/formatter';
 
 export interface OrderSummaryProps {
   subtotal: number;
-  discountPercent: number;
   discountAmount: number;
   finalTotal: number;
   couponCode: string;
   couponError: string;
   couponSuccess: string;
-  email: string;
+  checkoutError: string;
+  needsDeposit: boolean;
+  busy: boolean;
+  canCheckout: boolean;
   onCouponCodeChange: (value: string) => void;
   onApplyCoupon: () => void;
-  onEmailChange: (value: string) => void;
   onCheckout: () => void;
 }
 
 export function OrderSummary({
   subtotal,
-  discountPercent,
   discountAmount,
   finalTotal,
   couponCode,
   couponError,
   couponSuccess,
-  email,
+  checkoutError,
+  needsDeposit,
+  busy,
+  canCheckout,
   onCouponCodeChange,
   onApplyCoupon,
-  onEmailChange,
   onCheckout,
 }: OrderSummaryProps) {
   return (
@@ -55,7 +59,7 @@ export function OrderSummary({
             value={couponCode}
             onChange={(event) => onCouponCodeChange(event.target.value)}
           />
-          <Button type="button" variant="secondary" onClick={onApplyCoupon} className="shrink-0">
+          <Button type="button" variant="secondary" onClick={onApplyCoupon} disabled={busy} className="min-h-11 shrink-0">
             Áp dụng
           </Button>
         </div>
@@ -63,9 +67,9 @@ export function OrderSummary({
         {couponSuccess && <span className="text-xs font-medium text-sky-300" role="status">{couponSuccess}</span>}
       </div>
 
-      {discountPercent > 0 && (
+      {discountAmount > 0 && (
         <div className="flex items-center justify-between text-sm font-semibold text-sky-300">
-          <span>Giảm giá ({discountPercent}%)</span>
+          <span>Giảm giá</span>
           <span className="font-mono font-bold tabular-nums">-{formatCurrency(discountAmount)}</span>
         </div>
       )}
@@ -78,24 +82,34 @@ export function OrderSummary({
       </div>
 
       <div className="flex flex-col gap-2 pt-1">
-        <label htmlFor="checkout-email" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-          Email nhận thông tin tài khoản
-        </label>
-        <Input
-          id="checkout-email"
-          type="email"
-          placeholder="nhapemailcuaban@gmail.com"
-          value={email}
-          onChange={(event) => onEmailChange(event.target.value)}
-        />
+        <p className="text-xs leading-relaxed text-[#9fb0d4]">
+          Hỗ trợ thanh toán qua Ví tài khoản hoặc Chuyển khoản QR 24/7.
+        </p>
+        {checkoutError && (
+          <p className="text-xs font-medium text-rose-300" role="alert">
+            {checkoutError}{' '}
+            {needsDeposit && (
+              <Link to={APP_CONSTANTS.ROUTES.WALLET} className="font-bold text-sky-300 hover:underline">
+                Nạp tiền vào ví
+              </Link>
+            )}
+          </p>
+        )}
       </div>
 
-      <Button type="button" size="lg" variant="primary" onClick={onCheckout} className="mt-1 w-full">
-        Thanh toán ngay
+      <Button
+        type="button"
+        size="lg"
+        variant="primary"
+        onClick={onCheckout}
+        disabled={busy || !canCheckout}
+        className="mt-1 min-h-12 w-full"
+      >
+        {busy ? 'Đang xử lý...' : 'Thanh toán'}
       </Button>
 
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-sky-300/15 pt-3 text-xs text-[#7c8eb5]">
-        <span>Số dư ví</span>
+        <span>Ví hoặc QR</span>
         <span>Bàn giao nhanh chóng</span>
       </div>
     </aside>

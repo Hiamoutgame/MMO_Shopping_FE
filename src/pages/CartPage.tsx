@@ -1,50 +1,131 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { generatePath, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart } from '@phosphor-icons/react';
-import { useCartStore } from '../common/stores/useCartStore';
+import { qrCheckoutApi } from '../common/apis/qrCheckoutApi';
+import { shoppingApi } from '../common/apis/shoppingApi';
+import { APP_CONSTANTS } from '../common/const/app';
+import { readApiError } from '../common/libs/apiError';
+import type { ApiError } from '../common/models/common';
+import type { VoucherQuoteDto } from '../common/models/shopping';
+import { selectCartCount, useCartStore } from '../common/stores/useCartStore';
+import { useAuthStore } from '../common/stores/useAuthStore';
 import { Button } from '../components/Button/Button';
+import { CartLineItem } from '../components/CartLineItem/CartLineItem';
+import { CheckoutMethodModal } from '../components/CheckoutMethodModal/CheckoutMethodModal';
 import { Chip } from '../components/Chip/Chip';
 import { EmptyState } from '../components/EmptyState/EmptyState';
-import { PageContainer } from '../components/PageContainer/PageContainer';
-import { CartLineItem } from '../components/CartLineItem/CartLineItem';
 import { OrderSummary } from '../components/OrderSummary/OrderSummary';
-import { APP_CONSTANTS } from '../common/const/app';
+import { PageContainer } from '../components/PageContainer/PageContainer';
+import type { OrderPaymentMethod } from '../components/PaymentMethodBadge/PaymentMethodBadge';
 
 export default function CartPage() {
-  const { items, updateQuantity, removeFromCart, clearCart, getTotalPrice, getTotalItems } = useCartStore();
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const { items, status, load, setQuantity, remove, clear } = useCartStore();
+  const totalItems = useCartStore(selectCartCount);
   const [couponCode, setCouponCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
+  const [voucher, setVoucher] = useState<VoucherQuoteDto | null>(null);
   const [couponError, setCouponError] = useState('');
-  const [couponSuccess, setCouponSuccess] = useState('');
-  const [email, setEmail] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [needsDeposit, setNeedsDeposit] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const subtotal = getTotalPrice();
-  const discountAmount = (subtotal * discountPercent) / 100;
-  const finalTotal = Math.max(0, subtotal - discountAmount);
+  const [showMethodModal, setShowMethodModal] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>('WALLET');
+  const [modalError, setModalError] = useState('');
 
-  const handleApplyCoupon = () => {
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  const subtotal = items.reduce(
+    (total, item) => total + Number(item.variant?.price ?? 0) * item.quantity,
+    0,
+  );
+  const discountAmount = Number(voucher?.discountAmount ?? 0);
+  const finalTotal = voucher ? Number(voucher.totalAmount) : subtotal;
+
+  const invalidateQuote = () => {
+    setVoucher(null);
     setCouponError('');
-    setCouponSuccess('');
-    if (!couponCode.trim()) {
+    setCheckoutError('');
+    setModalError('');
+    setNeedsDeposit(false);
+    idempotencyKeyRef.current = null;
+  };
+
+  const changeCart = async (change: () => Promise<void>) => {
+    setBusy(true);
+    invalidateQuote();
+    try {
+      await change();
+    } catch (error) {
+      setCheckoutError(readApiError(error, 'Không thể cập nhật giỏ hàng.'));
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyCoupon = async () => {
+    const code = couponCode.trim();
+    invalidateQuote();
+    if (!code) {
       setCouponError('Vui lòng nhập mã giảm giá');
       return;
     }
-    if (couponCode.trim().toUpperCase() === 'MMOAI10') {
-      setDiscountPercent(10);
-      setCouponSuccess('Áp dụng mã giảm giá 10% thành công!');
-      return;
+    setBusy(true);
+    try {
+      const result = await shoppingApi.validateVoucher(code);
+      setVoucher(result.voucher);
+    } catch (error) {
+      setCouponError(readApiError(error, 'Mã giảm giá không hợp lệ hoặc đã hết hạn'));
+    } finally {
+      setBusy(false);
     }
-    setDiscountPercent(0);
-    setCouponError('Mã giảm giá không hợp lệ hoặc đã hết hạn');
   };
 
-  const handleCheckout = () => {
-    if (!email.trim() || !email.includes('@')) {
-      alert('Vui lòng nhập email hợp lệ để nhận thông tin tài khoản!');
-      return;
+  const handleOpenPaymentModal = () => {
+    setCheckoutError('');
+    setModalError('');
+    setShowMethodModal(true);
+  };
+
+  const handleConfirmCheckout = async () => {
+    setBusy(true);
+    setModalError('');
+    setCheckoutError('');
+    setNeedsDeposit(false);
+    idempotencyKeyRef.current ??= crypto.randomUUID();
+
+    try {
+      if (paymentMethod === 'QR') {
+        const result = await qrCheckoutApi.createDirectOrder({
+          email: user?.email ?? '',
+          voucherCode: voucher?.code,
+          idempotencyKey: idempotencyKeyRef.current,
+        });
+        idempotencyKeyRef.current = null;
+        setShowMethodModal(false);
+        navigate(generatePath(APP_CONSTANTS.ROUTES.ORDER_PAYMENT, { orderId: result.orderId }));
+        return;
+      }
+
+      const { order } = await shoppingApi.checkout(voucher?.code, idempotencyKeyRef.current);
+      idempotencyKeyRef.current = null;
+      setShowMethodModal(false);
+      void load();
+      navigate(generatePath(APP_CONSTANTS.ROUTES.ORDER_DETAIL, { orderId: order.id }));
+    } catch (reason) {
+      const error = reason as ApiError;
+      if (error.status !== null && error.status < 500) idempotencyKeyRef.current = null;
+      setNeedsDeposit(error.errorCode === 'INSUFFICIENT_BALANCE');
+      setModalError(
+        error.errorCode === 'INSUFFICIENT_BALANCE'
+          ? 'Số dư ví không đủ.'
+          : readApiError(error, 'Không thể thanh toán.'),
+      );
+    } finally {
+      setBusy(false);
     }
-    alert(`Thanh toán đơn hàng thành công! Thông tin tài khoản đã được gửi tới ${email}.`);
-    clearCart();
   };
 
   return (
@@ -52,7 +133,7 @@ export default function CartPage() {
       <header className="flex flex-col items-start gap-2.5">
         <Chip status="online">Quản lý đơn hàng</Chip>
         <h1 className="text-3xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-4xl">
-          Giỏ hàng của bạn ({getTotalItems()})
+          Giỏ hàng của bạn ({totalItems})
         </h1>
       </header>
 
@@ -65,20 +146,21 @@ export default function CartPage() {
               </span>
               <button
                 type="button"
-                onClick={clearCart}
+                disabled={busy}
+                onClick={() => void changeCart(clear)}
                 className="text-xs font-semibold text-[#9fb0d4] transition-colors hover:text-rose-300 cursor-pointer"
               >
                 Xóa tất cả
               </button>
             </div>
 
-            {items.map(({ product, quantity }) => (
+            {items.map((item) => (
               <CartLineItem
-                key={product.id}
-                product={product}
-                quantity={quantity}
-                onQuantityChange={(nextQuantity) => updateQuantity(product.id, nextQuantity)}
-                onRemove={() => removeFromCart(product.id)}
+                key={item.id}
+                item={item}
+                disabled={busy}
+                onQuantityChange={(quantity) => void changeCart(() => setQuantity(item.id, quantity))}
+                onRemove={() => void changeCart(() => remove(item.id))}
               />
             ))}
 
@@ -92,20 +174,35 @@ export default function CartPage() {
 
           <OrderSummary
             subtotal={subtotal}
-            discountPercent={discountPercent}
             discountAmount={discountAmount}
             finalTotal={finalTotal}
             couponCode={couponCode}
             couponError={couponError}
-            couponSuccess={couponSuccess}
-            email={email}
-            onCouponCodeChange={setCouponCode}
-            onApplyCoupon={handleApplyCoupon}
-            onEmailChange={setEmail}
-            onCheckout={handleCheckout}
+            couponSuccess={voucher ? `Đã áp dụng mã ${voucher.code}.` : ''}
+            checkoutError={checkoutError}
+            needsDeposit={needsDeposit}
+            busy={busy}
+            canCheckout={items.every((item) => item.isAvailable)}
+            onCouponCodeChange={(value) => {
+              setCouponCode(value);
+              invalidateQuote();
+            }}
+            onApplyCoupon={() => void handleApplyCoupon()}
+            onCheckout={handleOpenPaymentModal}
           />
         </div>
-      ) : (
+      ) : status === 'error' ? (
+        <EmptyState
+          icon={<ShoppingCart size={26} weight="duotone" />}
+          title="Không tải được giỏ hàng"
+          description="Kiểm tra kết nối rồi thử lại."
+          action={
+            <Button type="button" size="lg" variant="primary" onClick={() => void load()}>
+              Thử lại
+            </Button>
+          }
+        />
+      ) : status === 'ready' ? (
         <EmptyState
           icon={<ShoppingCart size={26} weight="duotone" />}
           title="Giỏ hàng của bạn đang trống"
@@ -118,7 +215,24 @@ export default function CartPage() {
             </Link>
           }
         />
+      ) : (
+        <p className="text-sm text-[#b4c2e0]">Đang tải giỏ hàng...</p>
       )}
+
+      <CheckoutMethodModal
+        open={showMethodModal}
+        totalAmount={finalTotal}
+        method={paymentMethod}
+        busy={busy}
+        error={modalError}
+        onMethodChange={(nextMethod) => {
+          setPaymentMethod(nextMethod);
+          setModalError('');
+          idempotencyKeyRef.current = null;
+        }}
+        onConfirm={() => void handleConfirmCheckout()}
+        onClose={() => setShowMethodModal(false)}
+      />
     </PageContainer>
   );
 }

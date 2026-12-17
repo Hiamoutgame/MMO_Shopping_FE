@@ -1,31 +1,34 @@
+import { ProductImages } from './ProductImages';
+import { uploadImages } from './uploadImages';
+import { catalogApi } from '../../common/apis/catalogApi';
 import { useEffect, useState } from 'react';
 import { adminCatalogApi } from '../../common/apis/adminApi';
 import type {
   AdminCategoryDto,
-  AdminCategoryQuery,
   AdminProductDto,
   AdminProductQuery,
   AdminVariantDto,
-  CategoryStatus,
-  CreateCategoryRequest,
   CreateProductRequest,
   CreateVariantRequest,
   FulfillmentType,
   ProductStatus,
-  UpdateCategoryRequest,
   UpdateProductRequest,
   UpdateVariantRequest,
   VariantStatus,
 } from '../../common/models/admin';
 import {
   getAdminErrorMessage,
-  optionalNullableString,
   optionalNumber,
   optionalString,
-  parseLines,
 } from '../../common/libs/adminForm';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
-import { booleanTone, labelFromStatus, orderStatusTone } from '../../common/libs/adminStatus';
+import { booleanTone, orderStatusTone } from '../../common/libs/adminStatus';
+import {
+  CATALOG_ACTIVE_STATUS_LABELS,
+  FULFILLMENT_TYPE_LABELS,
+  labelOf,
+  PRODUCT_STATUS_LABELS,
+} from '../../common/libs/labels';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { Pagination } from '../../components/Pagination/Pagination';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
@@ -38,22 +41,24 @@ import {
   AdminSelectField,
   AdminTextAreaField,
 } from '../../components/AdminForm/AdminForm';
+import { ShortId } from '../../components/ShortId/ShortId';
 import { useAdminRequestState } from '../../hooks/useAdminRequestState';
 
 const PAGE_SIZE = 20;
 const PRODUCT_STATUSES: ProductStatus[] = ['ACTIVE', 'INACTIVE', 'DRAFT', 'ARCHIVED'];
-const CATEGORY_STATUSES: CategoryStatus[] = ['ACTIVE', 'INACTIVE'];
 const VARIANT_STATUSES: VariantStatus[] = ['ACTIVE', 'INACTIVE'];
 const FULFILLMENT_TYPES: FulfillmentType[] = ['AUTO', 'MANUAL', 'EXTERNAL'];
+const TIKTOK_CATEGORY_SLUG = 'san-pham-tiktok';
 
-type CatalogTab = 'products' | 'categories';
+const FIXED_CATEGORY_FALLBACKS: Array<{ slug: string; name: string }> = [
+  { slug: 'san-pham-tiktok', name: 'Sản phẩm TikTok' },
+  { slug: 'san-pham-buff-tuong-tac', name: 'Sản phẩm Buff tương tác' },
+];
+
 type ModalMode =
   | 'product-create'
   | 'product-edit'
   | 'product-detail'
-  | 'category-create'
-  | 'category-edit'
-  | 'category-detail'
   | 'variant-create'
   | 'variant-edit'
   | null;
@@ -62,18 +67,10 @@ interface ProductFormState {
   name: string;
   slug: string;
   description: string;
-  imageUrls: string;
-  categoryIds: string;
+  imageUrls: string[];
+  categoryIds: string[];
   primaryCategoryId: string;
   status: ProductStatus;
-}
-
-interface CategoryFormState {
-  name: string;
-  slug: string;
-  parentId: string;
-  status: CategoryStatus;
-  description: string;
 }
 
 interface VariantFormState {
@@ -90,18 +87,10 @@ const emptyProductForm: ProductFormState = {
   name: '',
   slug: '',
   description: '',
-  imageUrls: '',
-  categoryIds: '',
+  imageUrls: [],
+  categoryIds: [],
   primaryCategoryId: '',
   status: 'DRAFT',
-};
-
-const emptyCategoryForm: CategoryFormState = {
-  name: '',
-  slug: '',
-  parentId: '',
-  status: 'ACTIVE',
-  description: '',
 };
 
 const emptyVariantForm: VariantFormState = {
@@ -119,20 +108,10 @@ function productToForm(product: AdminProductDto): ProductFormState {
     name: product.name,
     slug: product.slug,
     description: product.description || '',
-    imageUrls: product.imageUrls?.join('\n') || '',
-    categoryIds: product.categories.map((category) => category.id).join('\n'),
+    imageUrls: product.imageUrls ?? [],
+    categoryIds: product.categories.map((category) => category.id),
     primaryCategoryId: product.primaryCategory?.id || '',
     status: product.status,
-  };
-}
-
-function categoryToForm(category: AdminCategoryDto): CategoryFormState {
-  return {
-    name: category.name,
-    slug: category.slug,
-    parentId: category.parentId || '',
-    status: category.status,
-    description: category.description || '',
   };
 }
 
@@ -149,25 +128,16 @@ function variantToForm(variant: AdminVariantDto): VariantFormState {
 }
 
 function toProductPayload(form: ProductFormState): CreateProductRequest | UpdateProductRequest {
-  const categoryIds = parseLines(form.categoryIds);
+  const categoryIds = Array.from(new Set(form.categoryIds.filter(Boolean)));
+  const primaryId = form.primaryCategoryId.trim();
   return {
     name: optionalString(form.name),
     slug: optionalString(form.slug),
-    description: optionalString(form.description),
-    imageUrls: parseLines(form.imageUrls),
+    description: form.description.trim(),
+    imageUrls: form.imageUrls,
     categoryIds,
-    primaryCategoryId: form.primaryCategoryId.trim() ? form.primaryCategoryId.trim() : null,
+    primaryCategoryId: primaryId && categoryIds.includes(primaryId) ? primaryId : null,
     status: form.status,
-  };
-}
-
-function toCategoryPayload(form: CategoryFormState): CreateCategoryRequest | UpdateCategoryRequest {
-  return {
-    name: optionalString(form.name),
-    slug: optionalString(form.slug),
-    parentId: optionalNullableString(form.parentId),
-    status: form.status,
-    description: optionalString(form.description),
   };
 }
 
@@ -194,9 +164,7 @@ function toUpdateVariantPayload(form: VariantFormState): UpdateVariantRequest {
 }
 
 export default function AdminCatalogPage() {
-  const [tab, setTab] = useState<CatalogTab>('products');
   const [products, setProducts] = useState<AdminProductDto[]>([]);
-  const [categories, setCategories] = useState<AdminCategoryDto[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<AdminCategoryDto[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
@@ -208,23 +176,27 @@ export default function AdminCatalogPage() {
     useAdminRequestState();
 
   const [modalMode, setModalMode] = useState<ModalMode>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<AdminProductDto | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<AdminCategoryDto | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<AdminVariantDto | null>(null);
   const [productForm, setProductForm] = useState<ProductFormState>(emptyProductForm);
-  const [categoryForm, setCategoryForm] = useState<CategoryFormState>(emptyCategoryForm);
   const [variantForm, setVariantForm] = useState<VariantFormState>(emptyVariantForm);
+  const [photos, setPhotos] = useState<(File | string)[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<AdminProductDto | null>(null);
-  const [deletingCategory, setDeletingCategory] = useState<AdminCategoryDto | null>(null);
   const [deletingVariant, setDeletingVariant] = useState<AdminVariantDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void adminCatalogApi.categories({ page: 1, pageSize: 100 }).then((res) => {
-      if (!cancelled) setCategoryOptions(res.items);
-    });
+    void adminCatalogApi
+      .categories({ page: 1, pageSize: 100 })
+      .then((res) => {
+        if (!cancelled) setCategoryOptions(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setCategoryOptions([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -232,63 +204,32 @@ export default function AdminCatalogPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const query: AdminProductQuery = { page, pageSize: PAGE_SIZE };
+    if (appliedSearch) query.search = appliedSearch;
+    if (statusFilter) query.status = statusFilter as ProductStatus;
+    if (categoryFilter) query.categoryId = categoryFilter;
 
-    if (tab === 'products') {
-      const query: AdminProductQuery = { page, pageSize: PAGE_SIZE };
-      if (appliedSearch) query.search = appliedSearch;
-      if (statusFilter) query.status = statusFilter as ProductStatus;
-      if (categoryFilter) query.categoryId = categoryFilter;
-
-      adminCatalogApi
-        .products(query)
-        .then((res) => {
-          if (!cancelled) {
-            setProducts(res.items);
-            setTotalPages(res.totalPages);
-            setError(null);
-          }
-        })
-        .catch((err: unknown) => {
-          if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load products.'));
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    } else {
-      const query: AdminCategoryQuery = { page, pageSize: PAGE_SIZE };
-      if (appliedSearch) query.search = appliedSearch;
-      if (statusFilter) query.status = statusFilter as CategoryStatus;
-
-      adminCatalogApi
-        .categories(query)
-        .then((res) => {
-          if (!cancelled) {
-            setCategories(res.items);
-            setTotalPages(res.totalPages);
-            setError(null);
-          }
-        })
-        .catch((err: unknown) => {
-          if (!cancelled) setError(getAdminErrorMessage(err, 'Cannot load categories.'));
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }
+    adminCatalogApi
+      .products(query)
+      .then((res) => {
+        if (!cancelled) {
+          // Ẩn sản phẩm nội bộ buff-* để chỉ quản lý Sản phẩm TikTok tại đây.
+          setProducts(res.items.filter((item) => !item.slug.startsWith('buff-')));
+          setTotalPages(res.totalPages);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(getAdminErrorMessage(err, 'Không thể tải danh sách sản phẩm.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [appliedSearch, categoryFilter, page, reloadKey, setError, setLoading, statusFilter, tab]);
-
-  const switchTab = (next: CatalogTab) => {
-    if (next === tab) return;
-    beginRequest();
-    setTab(next);
-    setPage(1);
-    setStatusFilter('');
-    setCategoryFilter('');
-  };
+  }, [appliedSearch, categoryFilter, page, reloadKey, setError, setLoading, statusFilter]);
 
   const applyFilters = () => {
     beginRequest();
@@ -303,8 +244,23 @@ export default function AdminCatalogPage() {
     setPage(nextPage);
   };
 
+  const openCreateProduct = () => {
+    const tiktokCat = categoryOptions.find((category) => category.slug === TIKTOK_CATEGORY_SLUG);
+    setPhotos(null);
+    setSelectedProduct(null);
+    setModalError(null);
+    setProductForm({
+      ...emptyProductForm,
+      categoryIds: tiktokCat ? [tiktokCat.id] : [],
+      primaryCategoryId: tiktokCat?.id ?? '',
+    });
+    setModalMode('product-create');
+  };
+
   const openProduct = async (product: AdminProductDto, mode: 'product-detail' | 'product-edit') => {
+    setPhotos(null);
     setModalMode(mode);
+    setModalError(null);
     setSelectedProduct(product);
     setProductForm(productToForm(product));
     try {
@@ -312,52 +268,26 @@ export default function AdminCatalogPage() {
       setSelectedProduct(res.product);
       setProductForm(productToForm(res.product));
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot load product detail.'));
-    }
-  };
-
-  const openCategory = async (category: AdminCategoryDto, mode: 'category-detail' | 'category-edit') => {
-    setModalMode(mode);
-    setSelectedCategory(category);
-    setCategoryForm(categoryToForm(category));
-    try {
-      const res = await adminCatalogApi.category(category.id);
-      setSelectedCategory(res.category);
-      setCategoryForm(categoryToForm(res.category));
-    } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot load category detail.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể tải chi tiết sản phẩm.'));
     }
   };
 
   const saveProduct = async () => {
     setSaving(true);
+    setModalError(null);
     try {
+      const payload = toProductPayload(productForm);
+      if (photos) payload.imageUrls = await uploadImages(photos);
       if (modalMode === 'product-create') {
-        await adminCatalogApi.createProduct(toProductPayload(productForm) as CreateProductRequest);
+        await adminCatalogApi.createProduct(payload as CreateProductRequest);
       } else if (modalMode === 'product-edit' && selectedProduct) {
-        await adminCatalogApi.updateProduct(selectedProduct.id, toProductPayload(productForm));
+        await adminCatalogApi.updateProduct(selectedProduct.id, payload);
       }
+      catalogApi.clearCache();
       setModalMode(null);
       reload();
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save product.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveCategory = async () => {
-    setSaving(true);
-    try {
-      if (modalMode === 'category-create') {
-        await adminCatalogApi.createCategory(toCategoryPayload(categoryForm) as CreateCategoryRequest);
-      } else if (modalMode === 'category-edit' && selectedCategory) {
-        await adminCatalogApi.updateCategory(selectedCategory.id, toCategoryPayload(categoryForm));
-      }
-      setModalMode(null);
-      reload();
-    } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save category.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể lưu sản phẩm.'));
     } finally {
       setSaving(false);
     }
@@ -366,6 +296,7 @@ export default function AdminCatalogPage() {
   const openVariantCreate = (product: AdminProductDto) => {
     setSelectedProduct(product);
     setSelectedVariant(null);
+    setModalError(null);
     setVariantForm(emptyVariantForm);
     setModalMode('variant-create');
   };
@@ -373,6 +304,7 @@ export default function AdminCatalogPage() {
   const openVariantEdit = (product: AdminProductDto, variant: AdminVariantDto) => {
     setSelectedProduct(product);
     setSelectedVariant(variant);
+    setModalError(null);
     setVariantForm(variantToForm(variant));
     setModalMode('variant-edit');
   };
@@ -380,6 +312,7 @@ export default function AdminCatalogPage() {
   const saveVariant = async () => {
     if (!selectedProduct) return;
     setSaving(true);
+    setModalError(null);
     try {
       if (modalMode === 'variant-create') {
         await adminCatalogApi.createVariant(selectedProduct.id, toCreateVariantPayload(variantForm));
@@ -393,7 +326,7 @@ export default function AdminCatalogPage() {
       );
       setModalMode('product-detail');
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot save variant.'));
+      setModalError(getAdminErrorMessage(err, 'Không thể lưu phân loại.'));
     } finally {
       setSaving(false);
     }
@@ -412,212 +345,177 @@ export default function AdminCatalogPage() {
       } else if (deletingProduct) {
         await adminCatalogApi.deleteProduct(deletingProduct.id);
         reload();
-      } else if (deletingCategory) {
-        await adminCatalogApi.deleteCategory(deletingCategory.id);
-        reload();
       }
       setDeletingProduct(null);
-      setDeletingCategory(null);
       setDeletingVariant(null);
     } catch (err) {
-      setError(getAdminErrorMessage(err, 'Cannot delete catalog item.'));
+      setError(getAdminErrorMessage(err, 'Không thể xóa mục đã chọn.'));
     } finally {
       setDeleteLoading(false);
     }
   };
 
   const categorySelectOptions = [
-    { label: 'None', value: '' },
+    { label: 'Không có', value: '' },
     ...categoryOptions.map((category) => ({
-      label: `${category.name} (${category.id})`,
+      label: category.name,
       value: category.id,
     })),
   ];
 
+  const primaryCategorySelectOptions = [
+    { label: 'Không có', value: '' },
+    ...categoryOptions
+      .filter((category) => productForm.categoryIds.includes(category.id))
+      .map((category) => ({
+        label: category.name,
+        value: category.id,
+      })),
+  ];
+
+  const toggleProductCategory = (categoryId: string) => {
+    setProductForm((current) => {
+      const exists = current.categoryIds.includes(categoryId);
+      const nextIds = exists
+        ? current.categoryIds.filter((id) => id !== categoryId)
+        : [...current.categoryIds, categoryId];
+      const nextPrimary =
+        current.primaryCategoryId && nextIds.includes(current.primaryCategoryId)
+          ? current.primaryCategoryId
+          : '';
+      return {
+        ...current,
+        categoryIds: nextIds,
+        primaryCategoryId: nextPrimary,
+      };
+    });
+  };
+
   const isProductModal =
     modalMode === 'product-create' || modalMode === 'product-edit' || modalMode === 'product-detail';
-  const isCategoryModal =
-    modalMode === 'category-create' || modalMode === 'category-edit' || modalMode === 'category-detail';
   const isVariantModal = modalMode === 'variant-create' || modalMode === 'variant-edit';
+
+  const fixedCategoryBadges =
+    categoryOptions.length > 0
+      ? categoryOptions.map((c) => ({ id: c.id, name: c.name, slug: c.slug }))
+      : FIXED_CATEGORY_FALLBACKS.map((c) => ({ id: c.slug, name: c.name, slug: c.slug }));
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-extrabold text-white">Catalog</h1>
+          <h1 className="text-[20px] font-extrabold text-white">Sản phẩm TikTok</h1>
           <p className="mt-1 text-[13px] text-[#94A3B8]">
-            Products, categories and variants backed by admin catalog APIs.
+            Quản lý sản phẩm TikTok và các phân loại bán. Dịch vụ Buff tương tác được quản lý riêng ở mục Buff tương tác.
           </p>
         </div>
-        <Button
-          size="sm"
-          onClick={() => {
-            if (tab === 'products') {
-              setSelectedProduct(null);
-              setProductForm(emptyProductForm);
-              setModalMode('product-create');
-            } else {
-              setSelectedCategory(null);
-              setCategoryForm(emptyCategoryForm);
-              setModalMode('category-create');
-            }
-          }}
-        >
-          {tab === 'products' ? 'Create product' : 'Create category'}
+        <Button size="sm" onClick={openCreateProduct}>
+          Tạo sản phẩm
         </Button>
       </header>
 
-      <div className="flex flex-wrap gap-2">
-        {(['products', 'categories'] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => switchTab(key)}
-            className={
-              tab === key
-                ? 'rounded-[10px] bg-[#162033CC] px-3 py-2 text-[12px] font-bold text-white'
-                : 'rounded-[10px] border border-white/10 px-3 py-2 text-[12px] font-medium text-[#94A3B8]'
-            }
+      <section className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0B1020] px-4 py-3 text-xs">
+        <span className="font-mono text-[10px] font-extrabold uppercase tracking-[1.3px] text-[#566079]">
+          Danh mục cố định:
+        </span>
+        {fixedCategoryBadges.map((cat) => (
+          <span
+            key={cat.id}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#07080D] px-2.5 py-1 text-[#DCE4F8]"
           >
-            {key}
-          </button>
+            <span className="font-semibold">{cat.name}</span>
+            <span className="font-mono text-[10px] text-[#566079]">({cat.slug})</span>
+          </span>
         ))}
-      </div>
+      </section>
 
       <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#0B1020] p-4 md:grid-cols-4">
         <AdminField
-          label="Search"
+          label="Tìm kiếm"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-          placeholder={tab === 'products' ? 'name, slug, sku' : 'name or slug'}
+          placeholder="tên, đường dẫn, SKU"
         />
         <AdminSelectField
-          label="Status"
+          label="Trạng thái"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           options={[
-            { label: 'All statuses', value: '' },
-            ...(tab === 'products' ? PRODUCT_STATUSES : CATEGORY_STATUSES).map((status) => ({
-              label: status,
+            { label: 'Tất cả trạng thái', value: '' },
+            ...PRODUCT_STATUSES.map((status) => ({
+              label: labelOf(PRODUCT_STATUS_LABELS, status),
               value: status,
             })),
           ]}
         />
-        {tab === 'products' ? (
-          <AdminSelectField
-            label="Category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            options={[{ label: 'All categories', value: '' }, ...categorySelectOptions.slice(1)]}
-          />
-        ) : (
-          <div />
-        )}
+        <AdminSelectField
+          label="Danh mục"
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          options={[{ label: 'Tất cả danh mục', value: '' }, ...categorySelectOptions.slice(1)]}
+        />
         <div className="flex items-end">
           <Button variant="secondary" size="sm" onClick={applyFilters} className="h-9 w-full">
-            Apply
+            Áp dụng
           </Button>
         </div>
       </section>
 
-      {error && <AdminError message={error} onRetry={reload} />}
-
       {loading ? (
         <AdminLoading />
-      ) : tab === 'products' ? (
-        products.length === 0 ? (
-          <AdminEmpty title="No products" />
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="w-full min-w-[900px] text-left text-[13px]">
-              <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Name</th>
-                  <th className="px-4 py-3 font-semibold">Slug</th>
-                  <th className="px-4 py-3 font-semibold">Category</th>
-                  <th className="px-4 py-3 font-semibold">Variants</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Updated</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {products.map((product) => (
-                  <tr key={product.id} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3">
-                      <div className="text-[#DCE4F8]">{product.name}</div>
-                      <div className="text-[11px] text-[#566079]">
-                        {product.variants.length
-                          ? formatCurrency(product.variants[0].price)
-                          : 'No price'}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-[#94A3B8]">{product.slug}</td>
-                    <td className="px-4 py-3 text-[#94A3B8]">
-                      {product.primaryCategory?.name || product.categories[0]?.name || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-[#DCE4F8]">{product.variants.length}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge tone={orderStatusTone(product.status)} label={labelFromStatus(product.status)} />
-                    </td>
-                    <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(product.updatedAt)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-3">
-                        <button type="button" onClick={() => void openProduct(product, 'product-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                          View
-                        </button>
-                        <button type="button" onClick={() => void openProduct(product, 'product-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                          Edit
-                        </button>
-                        <button type="button" onClick={() => setDeletingProduct(product)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )
-      ) : categories.length === 0 ? (
-        <AdminEmpty title="No categories" />
+      ) : error ? (
+        <AdminError message={error} onRetry={reload} />
+      ) : products.length === 0 ? (
+        <AdminEmpty title="Chưa có sản phẩm" />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[780px] text-left text-[13px]">
+          <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead className="border-b border-white/10 bg-[#0B1020] text-[11px] uppercase tracking-wider text-[#566079]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">Slug</th>
-                <th className="px-4 py-3 font-semibold">Parent</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Updated</th>
-                <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                <th className="px-4 py-3 font-semibold">ID</th>
+                <th className="px-4 py-3 font-semibold">Tên</th>
+                <th className="px-4 py-3 font-semibold">Đường dẫn (slug)</th>
+                <th className="px-4 py-3 font-semibold">Danh mục</th>
+                <th className="px-4 py-3 font-semibold">Phân loại</th>
+                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th className="px-4 py-3 font-semibold">Cập nhật lúc</th>
+                <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {categories.map((category) => (
-                <tr key={category.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 text-[#DCE4F8]">{category.name}</td>
-                  <td className="px-4 py-3 text-[#94A3B8]">{category.slug}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-[#94A3B8]">
-                    {category.parentId || '-'}
+              {products.map((product) => (
+                <tr key={product.id} className="hover:bg-white/[0.02]">
+                  <td className="px-4 py-3 text-[11px] text-[#94A3B8]">
+                    <ShortId value={product.id} />
                   </td>
                   <td className="px-4 py-3">
-                    <StatusBadge tone={booleanTone(category.status === 'ACTIVE')} label={labelFromStatus(category.status)} />
+                    <div className="text-[#DCE4F8]">{product.name}</div>
+                    <div className="text-[11px] text-[#566079]">
+                      {product.variants.length
+                        ? formatCurrency(product.variants[0].price)
+                        : 'Chưa có giá'}
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(category.updatedAt)}</td>
+                  <td className="px-4 py-3 text-[#94A3B8]">{product.slug}</td>
+                  <td className="px-4 py-3 text-[#94A3B8]">
+                    {product.primaryCategory?.name || product.categories[0]?.name || '-'}
+                  </td>
+                  <td className="px-4 py-3 text-[#DCE4F8]">{product.variants.length}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge tone={orderStatusTone(product.status)} label={labelOf(PRODUCT_STATUS_LABELS, product.status)} />
+                  </td>
+                  <td className="px-4 py-3 text-[#94A3B8]">{formatDateTime(product.updatedAt)}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-3">
-                      <button type="button" onClick={() => void openCategory(category, 'category-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
-                        View
+                      <button type="button" onClick={() => void openProduct(product, 'product-detail')} className="text-[12px] font-bold text-[#0EA5FF] hover:underline">
+                        Xem
                       </button>
-                      <button type="button" onClick={() => void openCategory(category, 'category-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
-                        Edit
+                      <button type="button" onClick={() => void openProduct(product, 'product-edit')} className="text-[12px] font-bold text-[#35FFB1] hover:underline">
+                        Sửa
                       </button>
-                      <button type="button" onClick={() => setDeletingCategory(category)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
-                        Delete
+                      <button type="button" onClick={() => setDeletingProduct(product)} className="text-[12px] font-bold text-[#FF5C5C] hover:underline">
+                        Xóa
                       </button>
                     </div>
                   </td>
@@ -632,69 +530,82 @@ export default function AdminCatalogPage() {
 
       <AdminModal
         open={isProductModal}
-        title={modalMode === 'product-create' ? 'Create product' : modalMode === 'product-edit' ? 'Edit product' : 'Product detail'}
-        onClose={() => setModalMode(null)}
+        title={modalMode === 'product-create' ? 'Tạo sản phẩm' : modalMode === 'product-edit' ? 'Sửa sản phẩm' : 'Chi tiết sản phẩm'}
+        onClose={() => {
+          setModalMode(null);
+          setModalError(null);
+        }}
         footer={
           modalMode === 'product-detail' ? undefined : (
             <>
               <Button variant="secondary" size="sm" onClick={() => setModalMode(null)} disabled={saving}>
-                Cancel
+                Hủy
               </Button>
               <Button size="sm" onClick={() => void saveProduct()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Đang lưu...' : 'Lưu'}
               </Button>
             </>
           )
         }
       >
+        {modalError && (
+          <p role="alert" className="mb-3 text-[13px] font-semibold text-[#FF5C5C]">
+            {modalError}
+          </p>
+        )}
+
         {modalMode === 'product-detail' && selectedProduct ? (
           <div className="flex flex-col gap-5">
             <AdminDetailGrid
               items={[
-                { label: 'ID', value: selectedProduct.id },
-                { label: 'Name', value: selectedProduct.name },
-                { label: 'Slug', value: selectedProduct.slug },
-                { label: 'Status', value: selectedProduct.status },
-                { label: 'Primary category', value: selectedProduct.primaryCategory?.name },
-                { label: 'Updated', value: formatDateTime(selectedProduct.updatedAt) },
+                { label: 'ID', value: <ShortId value={selectedProduct.id} /> },
+                { label: 'Tên', value: selectedProduct.name },
+                { label: 'Đường dẫn (slug)', value: selectedProduct.slug },
+                { label: 'Trạng thái', value: labelOf(PRODUCT_STATUS_LABELS, selectedProduct.status) },
+                { label: 'Danh mục chính', value: selectedProduct.primaryCategory?.name },
+                { label: 'Cập nhật lúc', value: formatDateTime(selectedProduct.updatedAt) },
               ]}
             />
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-[14px] font-bold text-white">Variants</h3>
+                <h3 className="text-[14px] font-bold text-white">Phân loại</h3>
                 <Button size="sm" onClick={() => openVariantCreate(selectedProduct)}>
-                  Create variant
+                  Tạo phân loại
                 </Button>
               </div>
               <div className="overflow-x-auto rounded-xl border border-white/10">
                 <table className="w-full min-w-[700px] text-left text-[12px]">
                   <thead className="bg-[#07080D] text-[10px] uppercase text-[#566079]">
                     <tr>
+                      <th className="px-3 py-2">ID</th>
                       <th className="px-3 py-2">SKU</th>
-                      <th className="px-3 py-2">Name</th>
-                      <th className="px-3 py-2">Price</th>
-                      <th className="px-3 py-2">Fulfillment</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2 text-right">Actions</th>
+                      <th className="px-3 py-2">Tên</th>
+                      <th className="px-3 py-2">Giá</th>
+                      <th className="px-3 py-2">Cách giao hàng</th>
+                      <th className="px-3 py-2">Trạng thái</th>
+                      <th className="px-3 py-2 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {selectedProduct.variants.map((variant) => (
                       <tr key={variant.id}>
+                        <td className="px-3 py-2 text-[#94A3B8]">
+                          <ShortId value={variant.id} />
+                        </td>
                         <td className="px-3 py-2 font-mono text-[#94A3B8]">{variant.sku}</td>
                         <td className="px-3 py-2 text-[#DCE4F8]">{variant.name}</td>
                         <td className="px-3 py-2 font-mono text-[#DCE4F8]">{formatCurrency(variant.price)}</td>
-                        <td className="px-3 py-2 text-[#94A3B8]">{variant.fulfillmentType}</td>
+                        <td className="px-3 py-2 text-[#94A3B8]">{labelOf(FULFILLMENT_TYPE_LABELS, variant.fulfillmentType)}</td>
                         <td className="px-3 py-2">
-                          <StatusBadge tone={booleanTone(variant.status === 'ACTIVE')} label={labelFromStatus(variant.status)} />
+                          <StatusBadge tone={booleanTone(variant.status === 'ACTIVE')} label={labelOf(CATALOG_ACTIVE_STATUS_LABELS, variant.status)} />
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex justify-end gap-3">
                             <button type="button" onClick={() => openVariantEdit(selectedProduct, variant)} className="font-bold text-[#35FFB1] hover:underline">
-                              Edit
+                              Sửa
                             </button>
                             <button type="button" onClick={() => setDeletingVariant(variant)} className="font-bold text-[#FF5C5C] hover:underline">
-                              Delete
+                              Xóa
                             </button>
                           </div>
                         </td>
@@ -707,95 +618,91 @@ export default function AdminCatalogPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Name" value={productForm.name} onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminField label="Slug" value={productForm.slug} onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))} />
-            <AdminSelectField label="Status" value={productForm.status} onChange={(e) => setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))} options={PRODUCT_STATUSES.map((status) => ({ label: status, value: status }))} />
-            <AdminSelectField label="Primary category" value={productForm.primaryCategoryId} onChange={(e) => setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))} options={categorySelectOptions} />
-            <AdminTextAreaField className="md:col-span-2" label="Description" value={productForm.description} onChange={(e) => setProductForm((current) => ({ ...current, description: e.target.value }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Image URLs, one per line" value={productForm.imageUrls} onChange={(e) => setProductForm((current) => ({ ...current, imageUrls: e.target.value }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Category IDs, one per line" value={productForm.categoryIds} onChange={(e) => setProductForm((current) => ({ ...current, categoryIds: e.target.value }))} />
-          </div>
-        )}
-      </AdminModal>
-
-      <AdminModal
-        open={isCategoryModal}
-        title={modalMode === 'category-create' ? 'Create category' : modalMode === 'category-edit' ? 'Edit category' : 'Category detail'}
-        onClose={() => setModalMode(null)}
-        footer={
-          modalMode === 'category-detail' ? undefined : (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setModalMode(null)} disabled={saving}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={() => void saveCategory()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save'}
-              </Button>
-            </>
-          )
-        }
-      >
-        {modalMode === 'category-detail' && selectedCategory ? (
-          <AdminDetailGrid
-            items={[
-              { label: 'ID', value: selectedCategory.id },
-              { label: 'Name', value: selectedCategory.name },
-              { label: 'Slug', value: selectedCategory.slug },
-              { label: 'Parent ID', value: selectedCategory.parentId },
-              { label: 'Status', value: selectedCategory.status },
-              { label: 'Description', value: selectedCategory.description },
-              { label: 'Updated', value: formatDateTime(selectedCategory.updatedAt) },
-            ]}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <AdminField label="Name" value={categoryForm.name} onChange={(e) => setCategoryForm((current) => ({ ...current, name: e.target.value }))} />
-            <AdminField label="Slug" value={categoryForm.slug} onChange={(e) => setCategoryForm((current) => ({ ...current, slug: e.target.value }))} />
-            <AdminSelectField label="Parent" value={categoryForm.parentId} onChange={(e) => setCategoryForm((current) => ({ ...current, parentId: e.target.value }))} options={categorySelectOptions} />
-            <AdminSelectField label="Status" value={categoryForm.status} onChange={(e) => setCategoryForm((current) => ({ ...current, status: e.target.value as CategoryStatus }))} options={CATEGORY_STATUSES.map((status) => ({ label: status, value: status }))} />
-            <AdminTextAreaField className="md:col-span-2" label="Description" value={categoryForm.description} onChange={(e) => setCategoryForm((current) => ({ ...current, description: e.target.value }))} />
+            <AdminField label="Tên" value={productForm.name} onChange={(e) => setProductForm((current) => ({ ...current, name: e.target.value }))} />
+            <AdminField label="Đường dẫn (slug)" value={productForm.slug} onChange={(e) => setProductForm((current) => ({ ...current, slug: e.target.value }))} />
+            <AdminSelectField label="Trạng thái" value={productForm.status} onChange={(e) => setProductForm((current) => ({ ...current, status: e.target.value as ProductStatus }))} options={PRODUCT_STATUSES.map((status) => ({ label: labelOf(PRODUCT_STATUS_LABELS, status), value: status }))} />
+            <AdminSelectField label="Danh mục chính" value={productForm.primaryCategoryId} onChange={(e) => setProductForm((current) => ({ ...current, primaryCategoryId: e.target.value }))} options={primaryCategorySelectOptions} />
+            <AdminTextAreaField className="md:col-span-2" label="Mô tả" value={productForm.description} onChange={(e) => setProductForm((current) => ({ ...current, description: e.target.value }))} />
+            <ProductImages original={productForm.imageUrls} draft={photos} onChange={setPhotos} disabled={saving} />
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                Danh mục áp dụng
+              </span>
+              {categoryOptions.length === 0 ? (
+                <p className="rounded-xl border border-white/10 bg-[#070B14] px-3 py-2.5 text-xs text-[#94A3B8]">
+                  Chưa tải được danh mục cố định từ máy chủ; hệ thống sẽ tự gắn Sản phẩm TikTok nếu không chọn.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/10 bg-[#070B14] p-3 sm:grid-cols-2">
+                  {categoryOptions.map((category) => {
+                    const checked = productForm.categoryIds.includes(category.id);
+                    return (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/5 px-2.5 py-2 text-xs text-[#E2E8F0] transition-colors hover:bg-white/5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleProductCategory(category.id)}
+                          className="h-4 w-4 accent-sky-400"
+                        />
+                        <span className="truncate font-medium">{category.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </AdminModal>
 
       <AdminModal
         open={isVariantModal}
-        title={modalMode === 'variant-create' ? 'Create variant' : 'Edit variant'}
-        onClose={() => setModalMode('product-detail')}
+        title={modalMode === 'variant-create' ? 'Tạo phân loại' : 'Sửa phân loại'}
+        onClose={() => {
+          setModalMode('product-detail');
+          setModalError(null);
+        }}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setModalMode('product-detail')} disabled={saving}>
-              Cancel
+              Hủy
             </Button>
             <Button size="sm" onClick={() => void saveVariant()} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </>
         }
       >
+        {modalError && (
+          <p role="alert" className="mb-3 text-[13px] font-semibold text-[#FF5C5C]">
+            {modalError}
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {modalMode === 'variant-create' && (
             <AdminField label="SKU" value={variantForm.sku} onChange={(e) => setVariantForm((current) => ({ ...current, sku: e.target.value }))} />
           )}
-          <AdminField label="Name" value={variantForm.name} onChange={(e) => setVariantForm((current) => ({ ...current, name: e.target.value }))} />
-          <AdminField label="Price" value={variantForm.price} onChange={(e) => setVariantForm((current) => ({ ...current, price: e.target.value }))} />
-          <AdminField label="Currency" value={variantForm.currency} onChange={(e) => setVariantForm((current) => ({ ...current, currency: e.target.value }))} disabled={modalMode === 'variant-edit'} />
-          <AdminSelectField label="Status" value={variantForm.status} onChange={(e) => setVariantForm((current) => ({ ...current, status: e.target.value as VariantStatus }))} options={VARIANT_STATUSES.map((status) => ({ label: status, value: status }))} />
-          <AdminSelectField label="Fulfillment" value={variantForm.fulfillmentType} onChange={(e) => setVariantForm((current) => ({ ...current, fulfillmentType: e.target.value as FulfillmentType }))} options={FULFILLMENT_TYPES.map((type) => ({ label: type, value: type }))} />
-          <AdminField label="Warranty days" value={variantForm.warrantyDays} onChange={(e) => setVariantForm((current) => ({ ...current, warrantyDays: e.target.value }))} />
+          <AdminField label="Tên" value={variantForm.name} onChange={(e) => setVariantForm((current) => ({ ...current, name: e.target.value }))} />
+          <AdminField label="Giá" value={variantForm.price} onChange={(e) => setVariantForm((current) => ({ ...current, price: e.target.value }))} />
+          <AdminField label="Tiền tệ" value={variantForm.currency} onChange={(e) => setVariantForm((current) => ({ ...current, currency: e.target.value }))} disabled={modalMode === 'variant-edit'} />
+          <AdminSelectField label="Trạng thái" value={variantForm.status} onChange={(e) => setVariantForm((current) => ({ ...current, status: e.target.value as VariantStatus }))} options={VARIANT_STATUSES.map((status) => ({ label: labelOf(CATALOG_ACTIVE_STATUS_LABELS, status), value: status }))} />
+          <AdminSelectField label="Cách giao hàng" value={variantForm.fulfillmentType} onChange={(e) => setVariantForm((current) => ({ ...current, fulfillmentType: e.target.value as FulfillmentType }))} options={FULFILLMENT_TYPES.map((type) => ({ label: labelOf(FULFILLMENT_TYPE_LABELS, type), value: type }))} />
+          <AdminField label="Số ngày bảo hành" value={variantForm.warrantyDays} onChange={(e) => setVariantForm((current) => ({ ...current, warrantyDays: e.target.value }))} />
         </div>
       </AdminModal>
 
       <ConfirmDialog
-        open={deletingProduct !== null || deletingCategory !== null || deletingVariant !== null}
-        title="Delete catalog item"
-        description={`Delete ${deletingProduct?.name || deletingCategory?.name || deletingVariant?.name || 'this item'}?`}
-        confirmLabel="Delete"
+        open={deletingProduct !== null || deletingVariant !== null}
+        title="Xóa mục đã chọn"
+        description={`Xác nhận xóa ${deletingProduct?.name || deletingVariant?.name || 'mục này'}?`}
+        confirmLabel="Xóa"
         loading={deleteLoading}
         onConfirm={confirmDelete}
         onCancel={() => {
           setDeletingProduct(null);
-          setDeletingCategory(null);
           setDeletingVariant(null);
         }}
       />

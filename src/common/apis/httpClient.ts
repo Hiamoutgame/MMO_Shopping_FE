@@ -6,6 +6,7 @@ import axios, {
 } from 'axios';
 import type { ApiEnvelope, ApiError, ApiRequestOptions } from '../models/common';
 import { session } from './session';
+import { useMockApi } from '../const/mock';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -121,18 +122,48 @@ class HttpClient {
     return result;
   }
 
-  async request<T>(config: AxiosRequestConfig): Promise<T> {
+  async request<T>(config: AxiosRequestConfig & { allowRawOrEmpty?: boolean }): Promise<T> {
+    if (useMockApi) {
+      const { mockRequest } = await import('../mocks/index');
+      return mockRequest({
+        path: config.url ?? '',
+        method: config.method?.toUpperCase() ?? 'GET',
+        body: config.data ?? {},
+        query: config.params ?? {},
+      }, session.getAccessToken()) as T;
+    }
+    const { allowRawOrEmpty, ...axiosConfig } = config;
     try {
-      const response = await this.instance.request<ApiEnvelope<T>>(config);
+      const response = await this.instance.request<ApiEnvelope<T> | T>(axiosConfig);
       const body = response.data;
-      if (!body || body.success === false) {
+
+      if (allowRawOrEmpty) {
+        if (response.status === 204 || body === '' || body === null || body === undefined) {
+          return undefined as T;
+        }
+        if (typeof body === 'object' && !Array.isArray(body) && 'success' in body) {
+          const envelope = body as ApiEnvelope<T>;
+          if (envelope.success === false) {
+            throw {
+              isApiError: true,
+              status: response.status,
+              body: envelope,
+            } as const;
+          }
+          return envelope.data as T;
+        }
+        return body as T;
+      }
+
+      const envelope = body as ApiEnvelope<T>;
+      if (!envelope || envelope.success === false) {
         throw {
           isApiError: true,
           status: response.status,
-          body,
+          body: envelope,
         } as const;
       }
-      return body.data as T;
+      return envelope.data as T;
     } catch (error) {
       if (this.isApiErrorMarker(error)) {
         throw toApiError({
@@ -142,7 +173,7 @@ class HttpClient {
           },
         });
       }
-      if (this.shouldRefresh(error as AxiosError, config)) {
+      if (this.shouldRefresh(error as AxiosError, axiosConfig)) {
         return this.handleRetryWithRefresh<T>(error as AxiosError, config);
       }
       throw toApiError(error);
@@ -164,7 +195,7 @@ class HttpClient {
 
   private async handleRetryWithRefresh<T>(
     error: AxiosError,
-    config: AxiosRequestConfig,
+    config: AxiosRequestConfig & { allowRawOrEmpty?: boolean },
   ): Promise<T> {
     try {
       this.refreshPromise = this.refreshPromise ?? this.refreshTokens().finally(() => {
@@ -177,7 +208,7 @@ class HttpClient {
       throw toApiError(error);
     }
 
-    const retryConfig: RetryConfig = {
+    const retryConfig: RetryConfig & { allowRawOrEmpty?: boolean } = {
       ...config,
       _retried: true,
       headers: {
@@ -210,6 +241,37 @@ class HttpClient {
 
   delete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
     return this.request<T>({ ...config, method: 'DELETE', url });
+  }
+
+  getRaw<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return this.request<T>({ ...config, method: 'GET', url, allowRawOrEmpty: true });
+  }
+
+  postRaw<T>(url: string, data?: unknown, config?: AxiosRequestConfig & ApiRequestOptions): Promise<T> {
+    const { idempotencyKey, ...axiosConfig } = config ?? {};
+    const headers =
+      idempotencyKey === undefined
+        ? axiosConfig.headers
+        : {
+            ...(axiosConfig.headers as Record<string, unknown>),
+            'Idempotency-Key': idempotencyKey,
+          };
+    return this.request<T>({
+      ...axiosConfig,
+      method: 'POST',
+      url,
+      data,
+      headers,
+      allowRawOrEmpty: true,
+    });
+  }
+
+  patchRaw<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+    return this.request<T>({ ...config, method: 'PATCH', url, data, allowRawOrEmpty: true });
+  }
+
+  deleteRaw<T = void>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return this.request<T>({ ...config, method: 'DELETE', url, allowRawOrEmpty: true });
   }
 }
 

@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { ChatCircle, CheckCircle, Envelope, Phone } from '@phosphor-icons/react';
-import { contactSchema } from '../common/libs/validation';
+import { generatePath, Link, useNavigate } from 'react-router-dom';
+import { ChatCircle, Envelope, Phone } from '@phosphor-icons/react';
+import { ticketApi } from '../common/apis/ticketApi';
+import { APP_CONSTANTS } from '../common/const/app';
+import { readApiError } from '../common/libs/apiError';
+import { loginPathFor } from '../common/libs/returnTo';
+import { useAuthStore } from '../common/stores/useAuthStore';
 import { Button } from '../components/Button/Button';
 import { Input } from '../components/Input/Input';
 import { Chip } from '../components/Chip/Chip';
 import { InfoCard } from '../components/InfoCard/InfoCard';
 import { PageContainer } from '../components/PageContainer/PageContainer';
-
-const initialFormData = { fullName: '', email: '', subject: '', message: '' };
 
 function FieldError({ id, children }: { id: string; children?: string }) {
   return children ? (
@@ -18,30 +21,53 @@ function FieldError({ id, children }: { id: string; children?: string }) {
 }
 
 export default function ContactPage() {
-  const [formData, setFormData] = useState(initialFormData);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [errors, setErrors] = useState<{ subject?: string; message?: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const updateField = (field: keyof typeof initialFormData, value: string) => {
-    setFormData((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: '' }));
-    setSubmitted(false);
-  };
-
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setErrors({});
-    const result = contactSchema.safeParse(formData);
-    if (!result.success) {
-      const fieldErrors: Record<string, string> = {};
-      result.error.issues.forEach((issue) => {
-        if (issue.path[0]) fieldErrors[issue.path[0] as string] = issue.message;
-      });
-      setErrors(fieldErrors);
+    const trimmedSubject = subject.trim();
+    const trimmedMessage = message.trim();
+    const nextErrors: { subject?: string; message?: string } = {};
+
+    if (!trimmedSubject) {
+      nextErrors.subject = 'Vui lòng nhập tiêu đề.';
+    } else if (trimmedSubject.length > 255) {
+      nextErrors.subject = 'Tiêu đề tối đa 255 ký tự.';
+    }
+    if (!trimmedMessage) {
+      nextErrors.message = 'Vui lòng nhập nội dung yêu cầu.';
+    }
+
+    if (nextErrors.subject || nextErrors.message) {
+      setErrors(nextErrors);
       return;
     }
-    setSubmitted(true);
-    setFormData(initialFormData);
+
+    setErrors({});
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const res = await ticketApi.create({
+        subject: trimmedSubject,
+        message: trimmedMessage,
+      });
+      const ticketId = res.ticket?.id;
+      if (ticketId) {
+        navigate(generatePath(APP_CONSTANTS.ROUTES.TICKET_DETAIL, { ticketId }));
+      } else {
+        navigate(APP_CONSTANTS.ROUTES.TICKETS);
+      }
+    } catch (err) {
+      setSubmitError(readApiError(err, 'Không thể gửi yêu cầu hỗ trợ.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -58,89 +84,93 @@ export default function ContactPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <section className="galaxy-glass flex flex-col gap-6 rounded-2xl p-6 sm:p-8 lg:col-span-7">
-          <h2 className="text-xl font-bold text-[#f1f5ff]">Gửi yêu cầu hỗ trợ</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-[#f1f5ff]">Gửi yêu cầu hỗ trợ</h2>
+            {isAuthenticated && (
+              <Link
+                to={APP_CONSTANTS.ROUTES.TICKETS}
+                className="text-xs font-semibold text-sky-300 hover:text-sky-200"
+              >
+                Xem các yêu cầu đã gửi →
+              </Link>
+            )}
+          </div>
 
-          {submitted && (
-            <div
-              className="flex items-start gap-2.5 rounded-xl border border-sky-400/35 bg-sky-950/50 p-4 text-sm font-medium text-sky-100"
-              role="status"
-            >
-              <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0 text-sky-300" />
-              <span>
-                Yêu cầu hỗ trợ đã được ghi nhận. Chủ shop sẽ phản hồi qua email trong thời gian sớm nhất.
-              </span>
+          {!isAuthenticated ? (
+            <div className="flex flex-col items-start gap-4 rounded-xl border border-sky-300/20 bg-[#0b1328]/70 p-5">
+              <p className="text-sm leading-relaxed text-[#b4c2e0]">
+                Vui lòng đăng nhập để gửi yêu cầu hỗ trợ trực tiếp và theo dõi phản hồi từ quản trị viên trên hệ thống.
+              </p>
+              <Link to={loginPathFor(APP_CONSTANTS.ROUTES.CONTACT)}>
+                <Button variant="primary" size="md">
+                  Đăng nhập để gửi yêu cầu
+                </Button>
+              </Link>
             </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+              {submitError && (
+                <div
+                  className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
+                  role="alert"
+                >
+                  {submitError}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="contact-subject" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
+                  Tiêu đề
+                </label>
+                <Input
+                  id="contact-subject"
+                  placeholder="Cần hỗ trợ đơn kênh TikTok hoặc đơn Buff..."
+                  value={subject}
+                  maxLength={255}
+                  disabled={submitting}
+                  aria-invalid={Boolean(errors.subject)}
+                  aria-describedby="subject-error"
+                  onChange={(event) => {
+                    setSubject(event.target.value);
+                    setErrors((current) => ({ ...current, subject: undefined }));
+                  }}
+                />
+                <FieldError id="subject-error">{errors.subject}</FieldError>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="contact-message" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
+                  Nội dung yêu cầu
+                </label>
+                <textarea
+                  id="contact-message"
+                  rows={5}
+                  maxLength={5000}
+                  disabled={submitting}
+                  placeholder="Mô tả chi tiết mã đơn hàng hoặc vấn đề bạn đang gặp phải..."
+                  value={message}
+                  aria-invalid={Boolean(errors.message)}
+                  aria-describedby="message-error"
+                  onChange={(event) => {
+                    setMessage(event.target.value);
+                    setErrors((current) => ({ ...current, message: undefined }));
+                  }}
+                  className="w-full resize-none rounded-xl border border-sky-300/20 bg-[#060b18]/80 p-4 text-sm text-[#f1f5ff] outline-none transition-[border-color,box-shadow] placeholder:text-[#7c8eb5] focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 disabled:opacity-60"
+                />
+                <FieldError id="message-error">{errors.message}</FieldError>
+              </div>
+
+              <Button
+                type="submit"
+                size="lg"
+                variant="primary"
+                disabled={submitting}
+                className="mt-1 w-full sm:w-auto sm:self-start"
+              >
+                {submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+              </Button>
+            </form>
           )}
-
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <label htmlFor="contact-full-name" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                  Họ và tên
-                </label>
-                <Input
-                  id="contact-full-name"
-                  placeholder="Nguyễn Văn A"
-                  value={formData.fullName}
-                  aria-invalid={Boolean(errors.fullName)}
-                  aria-describedby="full-name-error"
-                  onChange={(event) => updateField('fullName', event.target.value)}
-                />
-                <FieldError id="full-name-error">{errors.fullName}</FieldError>
-              </div>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="contact-email" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                  Email
-                </label>
-                <Input
-                  id="contact-email"
-                  type="email"
-                  placeholder="email@example.com"
-                  value={formData.email}
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby="email-error"
-                  onChange={(event) => updateField('email', event.target.value)}
-                />
-                <FieldError id="email-error">{errors.email}</FieldError>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="contact-subject" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                Tiêu đề
-              </label>
-              <Input
-                id="contact-subject"
-                placeholder="Cần hỗ trợ đơn kênh TikTok hoặc đơn Buff..."
-                value={formData.subject}
-                aria-invalid={Boolean(errors.subject)}
-                aria-describedby="subject-error"
-                onChange={(event) => updateField('subject', event.target.value)}
-              />
-              <FieldError id="subject-error">{errors.subject}</FieldError>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label htmlFor="contact-message" className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                Nội dung yêu cầu
-              </label>
-              <textarea
-                id="contact-message"
-                rows={5}
-                placeholder="Mô tả chi tiết mã đơn hàng hoặc vấn đề bạn đang gặp phải..."
-                value={formData.message}
-                aria-invalid={Boolean(errors.message)}
-                aria-describedby="message-error"
-                onChange={(event) => updateField('message', event.target.value)}
-                className="w-full resize-none rounded-xl border border-sky-300/20 bg-[#060b18]/80 p-4 text-sm text-[#f1f5ff] outline-none transition-[border-color,box-shadow] placeholder:text-[#7c8eb5] focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20"
-              />
-              <FieldError id="message-error">{errors.message}</FieldError>
-            </div>
-
-            <Button type="submit" size="lg" variant="primary" className="mt-1 w-full sm:w-auto sm:self-start">
-              Gửi tin nhắn
-            </Button>
-          </form>
         </section>
 
         <aside className="flex flex-col gap-4 lg:col-span-5">

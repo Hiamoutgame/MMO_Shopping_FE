@@ -1,9 +1,7 @@
+import { toVietnameseError } from './errorMessages';
+
 export function getAdminErrorMessage(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return fallback;
+  return toVietnameseError(error, fallback);
 }
 
 export function optionalString(value: string): string | undefined {
@@ -36,7 +34,7 @@ export function parseJsonRecord(value: string, label: string): Record<string, un
 
   const parsed = JSON.parse(trimmed) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${label} phai la JSON object.`);
+    throw new Error(`${label} phải là JSON object.`);
   }
   return parsed as Record<string, unknown>;
 }

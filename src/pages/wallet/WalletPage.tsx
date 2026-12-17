@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowsClockwise, CheckCircle } from '@phosphor-icons/react';
 import { walletApi } from '../../common/apis/walletApi';
+import { readApiError } from '../../common/libs/apiError';
 import { formatCurrency, formatDateTime } from '../../common/libs/formatter';
-import type { ApiError, PaginatedResponse } from '../../common/models/common';
+import { labelOf, WALLET_PURPOSE_LABELS } from '../../common/libs/labels';
+import type { PaginatedResponse } from '../../common/models/common';
 import type {
   DepositConfig,
   DepositDto,
@@ -189,8 +191,8 @@ export default function WalletPage() {
       .then(() => {
         if (!cancelled) setHistoryError('');
       })
-      .catch((reason: ApiError) => {
-        if (!cancelled) setHistoryError(reason.message || 'Không thể tải lịch sử.');
+      .catch((reason: unknown) => {
+        if (!cancelled) setHistoryError(readApiError(reason, 'Không thể tải lịch sử.'));
       });
     return () => {
       cancelled = true;
@@ -238,7 +240,7 @@ export default function WalletPage() {
       setPage(1);
       refreshAll();
     } catch (reason) {
-      setFormError((reason as ApiError).message || 'Không thể tạo yêu cầu nạp tiền.');
+      setFormError(readApiError(reason, 'Không thể tạo yêu cầu nạp tiền.'));
     } finally {
       setSubmitting(false);
     }
@@ -424,7 +426,7 @@ export default function WalletPage() {
                 {(ledger?.items ?? []).map((entry) => (
                   <tr key={entry.id}>
                     <td className="py-3.5 text-[#b4c2e0]">{formatDateTime(entry.createdAt)}</td>
-                    <td className="text-[#f1f5ff]">{entry.description || entry.purpose}</td>
+                    <td className="text-[#f1f5ff]">{entry.description || labelOf(WALLET_PURPOSE_LABELS, entry.purpose)}</td>
                     <td
                       className={cn(
                         'text-right font-mono font-bold tabular-nums',

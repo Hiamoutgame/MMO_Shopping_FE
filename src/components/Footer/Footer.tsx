@@ -8,7 +8,7 @@ export interface FooterProps {
 
 export function Footer({ pageTitle = 'TRANG CHỦ' }: FooterProps) {
   return (
-    <footer className="relative z-10 w-full border-t border-sky-300/15 bg-[#050814]/80 backdrop-blur-md">
+    <footer className="relative z-10 w-full border-t border-sky-300/15 bg-[#050814]/92">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="flex items-center gap-2.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#0ea5e9] to-[#2563eb] text-white">

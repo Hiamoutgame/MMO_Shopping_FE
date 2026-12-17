@@ -84,3 +84,9 @@ export function getProductStatusLabel(product: Product) {
   if (product.status === 'out_of_stock') return 'Hết hàng';
   return 'Sắp hết';
 }
+
+export function getAvailabilityBadgeLabel(availability: 'AVAILABLE' | 'RESERVED' | 'SOLD'): string {
+  if (availability === 'RESERVED') return 'Đang giữ';
+  if (availability === 'SOLD') return 'Đã bán';
+  return 'Còn hàng';
+}

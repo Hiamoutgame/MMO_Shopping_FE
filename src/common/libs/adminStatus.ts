@@ -88,7 +88,3 @@ export function transactionStatusTone(status: string): StatusTone {
       return 'gray';
   }
 }
-
-export function labelFromStatus(status: string): string {
-  return status.replace(/_/g, ' ').toLowerCase();
-}

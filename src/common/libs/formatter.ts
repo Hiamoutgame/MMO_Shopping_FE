@@ -30,6 +30,24 @@ export function formatDateTime(dateInput: string | Date | number): string {
   }).format(date);
 }
 
+export function formatShortId(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 5)}....${value.slice(-4)}` : value;
+}
+
+/** Format large counts (followers, likes, views) into compact notation like 38.6K or 2M. */
+export function formatCompactNumber(value?: number | null): string {
+  if (value === undefined || value === null || !Number.isFinite(value)) return '0';
+  if (value >= 1_000_000) {
+    const formatted = (value / 1_000_000).toFixed(1).replace(/\.0$/, '');
+    return `${formatted}M`;
+  }
+  if (value >= 1_000) {
+    const formatted = (value / 1_000).toFixed(1).replace(/\.0$/, '');
+    return `${formatted}K`;
+  }
+  return String(Math.round(value));
+}
+
 export function compareDecimalStrings(left: string, right: string): number {
   const normalize = (input: string) => {
     const [whole = '0', fraction = ''] = input.trim().replace(/^\+/, '').split('.');

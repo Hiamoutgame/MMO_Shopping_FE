@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { cashbackApi } from '../../common/apis/cashbackApi';
+import { readApiError } from '../../common/libs/apiError';
 import { compareDecimalStrings, formatCurrency, formatDateTime } from '../../common/libs/formatter';
+import { cashbackStatusLabel } from '../../common/libs/labels';
 import { cashbackPaymentAccountSchema, cashbackWithdrawalSchema } from '../../common/libs/validation';
 import { cashbackStatusTone, normalizeCashbackPage } from '../../common/mapping/cashback';
 import type { ApiError, PaginatedResponse } from '../../common/models/common';
@@ -161,12 +163,12 @@ export default function CashbackWithdrawalsPage() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{accounts.map((account) => <div key={account.id} className="rounded-xl border border-white/10 bg-[#080B14] p-4"><div className="flex justify-between gap-3"><div><p className="font-semibold text-white">{account.bankName}</p><p className="mt-1 text-sm text-[#94A3B8]">{account.accountNumber} · {account.accountName}</p></div>{account.isDefault && <StatusBadge label="Mặc định" tone="green" />}</div><div className="mt-3 flex gap-2">{!account.isDefault && <Button size="sm" variant="ghost" disabled={submitting} onClick={() => void cashbackApi.setDefaultPaymentAccount(account.id).then(refresh).catch((reason) => handleApiError(reason, requireReconnect, setError))}>Đặt mặc định</Button>}<Button size="sm" variant="ghost" disabled={submitting} onClick={() => void deleteAccount(account.id)}>Xóa</Button></div></div>)}</div>
     </section>
 
-    <section className="rounded-2xl border border-white/10 bg-[#0C101EEE] p-5"><h2 className="mb-4 text-lg font-bold text-white">Lịch sử rút tiền</h2>{withdrawals?.items.length ? <div className="grid gap-3">{withdrawals.items.map((item) => <div key={item.id} className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#080B14] p-4 sm:flex-row sm:items-center"><div><p className="font-semibold text-white">{item.code || `Yêu cầu ${item.id}`}</p><p className="mt-1 text-xs text-[#94A3B8]">{item.createdAt ? formatDateTime(item.createdAt) : '—'} · {item.bankName || item.paymentMethod || '—'}</p></div><div className="flex items-center gap-3"><strong className="text-white">{formatCurrency(item.realAmount || item.amount)}</strong><StatusBadge label={item.status} tone={cashbackStatusTone(item.status)} /></div></div>)}</div> : <CashbackEmpty title="Chưa có yêu cầu rút" description="Lịch sử rút tiền sẽ xuất hiện tại đây." />}{withdrawals && <Pagination page={withdrawals.page} totalPages={withdrawals.totalPages} onChange={(value) => { setPage(value); setLoading(true); }} className="mt-5" />}</section>
+    <section className="rounded-2xl border border-white/10 bg-[#0C101EEE] p-5"><h2 className="mb-4 text-lg font-bold text-white">Lịch sử rút tiền</h2>{withdrawals?.items.length ? <div className="grid gap-3">{withdrawals.items.map((item) => <div key={item.id} className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#080B14] p-4 sm:flex-row sm:items-center"><div><p className="font-semibold text-white">{item.code || `Yêu cầu ${item.id}`}</p><p className="mt-1 text-xs text-[#94A3B8]">{item.createdAt ? formatDateTime(item.createdAt) : '—'} · {item.bankName || item.paymentMethod || '—'}</p></div><div className="flex items-center gap-3"><strong className="text-white">{formatCurrency(item.realAmount || item.amount)}</strong><StatusBadge label={cashbackStatusLabel(item.status)} tone={cashbackStatusTone(item.status)} /></div></div>)}</div> : <CashbackEmpty title="Chưa có yêu cầu rút" description="Lịch sử rút tiền sẽ xuất hiện tại đây." />}{withdrawals && <Pagination page={withdrawals.page} totalPages={withdrawals.totalPages} onChange={(value) => { setPage(value); setLoading(true); }} className="mt-5" />}</section>
   </div>;
 }
 
 function handleApiError(reason: unknown, reconnect: () => void, setError: (message: string) => void) {
   const error = reason as ApiError;
   if (error.errorCode === 'CASHBACK_REAUTH_REQUIRED') reconnect();
-  setError(error.message || 'Yêu cầu thất bại.');
+  setError(readApiError(reason, 'Yêu cầu thất bại.'));
 }

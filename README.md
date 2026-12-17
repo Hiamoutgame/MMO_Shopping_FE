@@ -11,18 +11,28 @@ React + TypeScript frontend cho hệ thống CHUNG SỨC.
 npm install
 ```
 
-### 2. Cấu hình environment
-File `.env` đã được tạo với cấu hình mặc định:
-```
-VITE_API_URL=http://localhost:4000/api
-```
+### 2. Chọn nguồn dữ liệu
+Dev mặc định dùng mock và mở cả Hoàn Phí. Không cần chạy backend.
+Để dùng API thật, đặt `VITE_USE_MOCK=false` trong `.env.local` rồi khởi động lại Vite.
+Build production luôn dùng API thật qua `VITE_API_BASE_URL` (mặc định `/api/v1`).
 
 ### 3. Chạy development server
 ```bash
 npm run dev
 ```
 
-Frontend sẽ chạy tại: http://localhost:3000
+Mở địa chỉ Vite in ra và vào `/login`. Dùng `user@example.com` cho khách hoặc
+`admin@example.com` cho quản trị, mật khẩu mẫu `Demo1234!`. Mock không kiểm tra mật khẩu.
+
+### Chỉnh giao diện và dữ liệu mock
+
+- Sửa tài khoản, sản phẩm, tồn kho, voucher, ví và ticket trong [seed.ts](src/common/mocks/seed.ts).
+- Sửa dữ liệu gửi ở `src/common/apis/*Api.ts` và kiểu dữ liệu trong `src/common/models`.
+- Đặt breakpoint ở [mockRequest](src/common/mocks/index.ts) để xem `input` và `result`. Mock trả trực tiếp dữ liệu sau bước bóc envelope của HTTP client nên không có request trong tab Network.
+- Sửa phản hồi theo màn hình trong `src/common/mocks/`. File `index.ts` xử lý phiên và hỗ trợ, `shop.ts` xử lý mua hàng và ví, `admin.ts` xử lý quản trị, `cashback.ts` xử lý Hoàn Phí, `extras.ts` xử lý đối tác, chiến dịch, giá nhập và lợi nhuận.
+- Thử mã `DEMO10` để giảm 10%. QR và nạp tiền chỉ mô phỏng, tự thành công khi FE hỏi lại trạng thái sau 5 giây. Chỉ nhập dữ liệu giả.
+- Dữ liệu nghiệp vụ dùng chung giữa các vai trò trong một tab và trở về mẫu khi tải lại. Phiên đăng nhập dùng khóa riêng có tiền tố `mock:`. Đăng xuất để đổi vai trò. Báo cáo và dịch vụ bên ngoài dùng số liệu minh họa.
+- Chạy `node --test tests/mock-api.test.mjs` với Node 24 để kiểm tra các luồng mẫu.
 
 ## 📁 Cấu trúc dự án
 

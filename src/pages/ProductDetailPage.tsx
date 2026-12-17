@@ -1,28 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Broadcast,
   CheckCircle,
-  Headset,
+  Heart,
+  Info,
   Lightning,
-  Minus,
-  Plus,
-  ShieldCheck,
+  SealCheck,
+  ShoppingCart,
+  Users,
+  Wallet,
 } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { shoppingApi } from '../common/apis/shoppingApi';
+import { walletApi } from '../common/apis/walletApi';
 import { mapProductDto } from '../common/mapping/catalog';
-import type { Product, ProductVariant } from '../common/models/product';
-import { formatCurrency } from '../common/libs/formatter';
+import type { Product } from '../common/models/product';
+import {
+  compareDecimalStrings,
+  formatCompactNumber,
+  formatCurrency,
+} from '../common/libs/formatter';
+import { readApiError } from '../common/libs/apiError';
+import { loginPathFor } from '../common/libs/returnTo';
 import { useAuthStore } from '../common/stores/useAuthStore';
-import { Button } from '../components/Button/Button';
-import { Chip } from '../components/Chip/Chip';
-import { InfoCard } from '../components/InfoCard/InfoCard';
-import { useCartStore } from '../common/stores/useCartStore';
+import { useFavoritesStore } from '../common/stores/useFavoritesStore';
+import { useAddToCart } from '../hooks/useAddToCart';
 import { APP_CONSTANTS } from '../common/const/app';
-import { getProductStatusLabel } from '../common/libs/productCatalog';
 import { cn } from '../common/libs/cn';
+import { getAvailabilityBadgeLabel } from '../common/libs/productCatalog';
+import { AccountBadge } from '../components/AccountBadge/AccountBadge';
+import { Button } from '../components/Button/Button';
+import { CartNotice } from '../components/CartNotice/CartNotice';
+import { ProductGallery } from '../components/ProductGallery/ProductGallery';
 
 const SESSION_ID_KEY = 'mmo_anonymous_session_id';
 
@@ -38,20 +48,56 @@ function getAnonymousSessionId(): string {
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState<'desc' | 'policy'>('desc');
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const addToCart = useCartStore((state) => state.addToCart);
+  const [walletBalance, setWalletBalance] = useState<string | null>(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+
+  const { addToCart, pending: adding, notice } = useAddToCart();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
+  const pendingFavoriteIds = useFavoritesStore((state) => state.pendingIds);
+  const ensureFavoritesLoaded = useFavoritesStore((state) => state.ensureLoaded);
+  const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
+
   const viewRecordedRef = useRef(false);
   const forceNextFetchRef = useRef(false);
-  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void ensureFavoritesLoaded();
+    }
+  }, [isAuthenticated, ensureFavoritesLoaded]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await walletApi.getWallet();
+        if (!cancelled) {
+          setWalletBalance(res.wallet.balance);
+        }
+      } catch {
+        if (!cancelled) {
+          setWalletBalance(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setWalletLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!id) return;
@@ -62,9 +108,7 @@ export default function ProductDetailPage() {
       try {
         const result = await catalogApi.getProduct(id, force ? { force: true } : undefined);
         if (cancelled) return;
-        const mapped = mapProductDto(result.product);
-        setProduct(mapped);
-        setSelectedVariantId(mapped.variants?.[0]?.id ?? null);
+        setProduct(mapProductDto(result.product));
         setNotFound(false);
         setError(null);
       } catch (err) {
@@ -73,7 +117,7 @@ export default function ProductDetailPage() {
         if (apiError.status === 404) {
           setNotFound(true);
         } else {
-          setError(err instanceof Error ? err.message : 'Không thể tải thông tin kênh.');
+          setError(readApiError(err, 'Không thể tải thông tin kênh.'));
         }
       } finally {
         if (!cancelled) {
@@ -100,32 +144,21 @@ export default function ProductDetailPage() {
     });
   }, [id, product, isAuthenticated]);
 
-  const productVariants = useMemo<ProductVariant[]>(
-    () => product?.variants ?? [],
-    [product]
-  );
+  const isFavorite = Boolean(id && isAuthenticated && favoriteIds.includes(id));
+  const favoritePending = Boolean(id && pendingFavoriteIds.includes(id));
 
-  const selectedVariant = useMemo(
-    () => productVariants.find((variant) => variant.id === selectedVariantId) ?? null,
-    [productVariants, selectedVariantId]
-  );
-
-  const displayPrice = selectedVariant?.price ?? product?.price ?? '0';
-
-  const handleVariantChange = (variantId: string) => {
-    setSelectedVariantId(variantId);
-    setQuantity(1);
-  };
-
-  const handleAddToCart = () => {
-    if (!product) return;
-    addToCart(product, quantity);
-  };
-
-  const handleBuyNow = () => {
-    if (!product) return;
-    addToCart(product, quantity);
-    navigate(APP_CONSTANTS.ROUTES.CART);
+  const handleToggleFavorite = async () => {
+    if (!id) return;
+    if (!isAuthenticated) {
+      navigate(loginPathFor(`/products/${id}`));
+      return;
+    }
+    setFavoriteError(null);
+    try {
+      await toggleFavorite(id);
+    } catch (err) {
+      setFavoriteError(readApiError(err, 'Không thể cập nhật trạng thái yêu thích.'));
+    }
   };
 
   const handleRetry = () => {
@@ -138,13 +171,14 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="aspect-[4/3] animate-pulse rounded-2xl bg-white/10 lg:col-span-5" />
-          <div className="flex flex-col gap-4 lg:col-span-7">
-            <div className="h-6 w-28 animate-pulse rounded-full bg-white/10" />
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-8 lg:flex-row">
+          <div className="aspect-[4/5] w-full animate-pulse rounded-2xl bg-white/10 lg:w-[44%]" />
+          <div className="flex flex-1 flex-col gap-4">
+            <div className="h-6 w-48 animate-pulse rounded-full bg-white/10" />
             <div className="h-10 w-3/4 animate-pulse rounded-xl bg-white/10" />
-            <div className="h-24 w-full animate-pulse rounded-xl bg-white/10" />
+            <div className="h-24 w-full animate-pulse rounded-2xl bg-white/10" />
+            <div className="h-52 w-full animate-pulse rounded-2xl bg-white/10" />
           </div>
         </div>
       </div>
@@ -153,12 +187,12 @@ export default function ProductDetailPage() {
 
   if (notFound || !product) {
     return (
-      <div className="mx-auto flex min-h-[420px] w-full max-w-7xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+      <div className="mx-auto flex min-h-[420px] w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
         <h1 className="text-2xl font-extrabold text-[#f1f5ff]">Không tìm thấy kênh</h1>
         <p className="text-sm text-[#b4c2e0]">Tài khoản này không tồn tại hoặc đã được bán.</p>
         <Link to={APP_CONSTANTS.ROUTES.PRODUCTS}>
           <Button type="button" variant="primary" size="md">
-            Quay lại sàn kênh
+            Quay lại danh sách kênh
           </Button>
         </Link>
       </div>
@@ -167,7 +201,7 @@ export default function ProductDetailPage() {
 
   if (error) {
     return (
-      <div className="mx-auto flex min-h-[420px] w-full max-w-7xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+      <div className="mx-auto flex min-h-[420px] w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
         <h1 className="text-2xl font-extrabold text-[#f1f5ff]">Không thể tải thông tin kênh</h1>
         <p className="text-sm text-[#b4c2e0]">{error}</p>
         <Button type="button" variant="primary" size="md" onClick={handleRetry}>
@@ -177,268 +211,272 @@ export default function ProductDetailPage() {
     );
   }
 
+  const sellableVariant =
+    (product.variants ?? []).find((variant) => variant.availableQuantity > 0) ??
+    product.variants?.[0] ??
+    null;
+
+  const availability =
+    product.availabilityStatus ??
+    (product.status === 'online' ? 'AVAILABLE' : product.status === 'offline' ? 'RESERVED' : 'SOLD');
+  const isAvailable =
+    availability === 'AVAILABLE' &&
+    product.status === 'online' &&
+    (product.totalAvailable ?? sellableVariant?.availableQuantity ?? 0) > 0;
+
+  const displayPrice = product.price || sellableVariant?.price || '0';
+  const hasInsufficientBalance =
+    isAuthenticated &&
+    !walletLoading &&
+    walletBalance !== null &&
+    compareDecimalStrings(walletBalance, displayPrice) < 0;
+
+  const handlePurchaseNow = async () => {
+    if (!isAvailable || adding) return;
+    if (!isAuthenticated) {
+      navigate(loginPathFor(`/products/${product.id}`));
+      return;
+    }
+    if (hasInsufficientBalance) {
+      navigate(APP_CONSTANTS.ROUTES.WALLET);
+      return;
+    }
+    if (!sellableVariant) return;
+    const ok = await addToCart(sellableVariant.id, 1, product.name);
+    if (ok) {
+      navigate(APP_CONSTANTS.ROUTES.CART);
+    }
+  };
+
+  const handleAddToCart = async () => {
+    if (!isAvailable || adding || !sellableVariant) return;
+    if (!isAuthenticated) {
+      navigate(loginPathFor(`/products/${product.id}`));
+      return;
+    }
+    await addToCart(sellableVariant.id, 1, product.name);
+  };
+
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-[#7c8eb5]">
         <Link
           to={APP_CONSTANTS.ROUTES.PRODUCTS}
-          className="inline-flex items-center gap-1.5 font-semibold text-[#b4c2e0] transition-colors hover:text-sky-300"
+          className="inline-flex items-center gap-1.5 font-semibold text-[#b4c2e0] transition-colors hover:text-amber-300"
         >
           <ArrowLeft size={16} weight="bold" />
-          <span>Quay lại sàn kênh</span>
+          <span>Danh sách kênh</span>
         </Link>
         <span>/</span>
         <span className="truncate font-semibold text-[#f1f5ff]">{product.name}</span>
       </div>
 
-      {/* Main Detail Section */}
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Left Column: Account Screenshot & Highlights */}
-        <div className="flex flex-col gap-5 lg:col-span-5">
-          <div className="galaxy-glass overflow-hidden rounded-2xl">
-            {product.imageUrl ? (
-              <img
-                src={product.imageUrl}
-                alt={product.name}
-                className="aspect-[4/3] w-full object-cover"
+      {/* Two-Column Flex Layout (stacks vertically on mobile) */}
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
+        {/* Left Column: Main Preview Image & Horizontal Thumbnail Gallery */}
+        <div className="w-full shrink-0 lg:w-[44%] xl:w-[42%]">
+          <ProductGallery
+            key={product.id}
+            urls={product.imageUrls ?? []}
+            name={product.name}
+          />
+        </div>
+
+        {/* Right Column: Badges, Account Info, Stats, Pricing, Wallet & Purchase Actions */}
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          {/* Badges Row */}
+          <div className="flex flex-wrap items-center gap-2">
+            <AccountBadge
+              variant="availability"
+              availability={availability}
+              label={getAvailabilityBadgeLabel(availability)}
+              size="md"
+            />
+            <AccountBadge
+              variant="category"
+              label={product.category || 'TikTok'}
+              size="md"
+            />
+            {(product.tags ?? []).map((tag) => (
+              <AccountBadge
+                key={tag}
+                variant="capability"
+                label={tag}
+                size="md"
               />
-            ) : (
-              <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-[#070d1f] text-[#7c8eb5]">
-                <Broadcast size={40} weight="duotone" />
-                <span className="text-sm font-medium">Chưa có ảnh kênh</span>
+            ))}
+          </div>
+
+          {/* Product Title & Masked Username */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-3xl">
+                {product.name}
+              </h1>
+
+              <button
+                type="button"
+                disabled={favoritePending}
+                aria-label={isFavorite ? 'Bỏ khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'}
+                onClick={() => void handleToggleFavorite()}
+                className={cn(
+                  'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer disabled:opacity-60',
+                  isFavorite
+                    ? 'border-rose-400/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                    : 'border-white/15 bg-[#0b1224]/80 text-[#b4c2e0] hover:border-rose-300/40 hover:text-rose-200'
+                )}
+              >
+                <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} />
+              </button>
+            </div>
+
+            {product.maskedUsername && (
+              <div className="flex items-center gap-1.5 text-sm font-medium text-[#9fb0d4]">
+                <span className="font-mono">{product.maskedUsername}</span>
+                {product.verifiedBadge && (
+                  <SealCheck size={16} weight="fill" className="text-emerald-400" />
+                )}
               </div>
+            )}
+
+            {product.description && (
+              <p className="mt-1 text-sm leading-relaxed text-[#b4c2e0]">
+                {product.description}
+              </p>
             )}
           </div>
 
-          <div className="galaxy-glass rounded-2xl p-5">
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-              Thông tin bàn giao
-            </h4>
-            <ul className="flex flex-col gap-2.5 text-sm text-[#d8e3ff]">
+          {/* Account Statistics Card */}
+          <div className="galaxy-glass flex flex-col divide-y divide-white/10 rounded-2xl border border-white/10 sm:flex-row sm:divide-x sm:divide-y-0">
+            <div className="flex flex-1 flex-col gap-1 px-5 py-4">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9fb0d4]">
+                <Users size={14} weight="bold" />
+                Follower
+              </span>
+              <span className="font-mono text-2xl font-extrabold tabular-nums text-[#f1f5ff]">
+                {formatCompactNumber(product.followerCount ?? 0)}
+              </span>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-1 px-5 py-4">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9fb0d4]">
+                <Heart size={14} weight="regular" />
+                Lượt thích
+              </span>
+              <span className="font-mono text-2xl font-extrabold tabular-nums text-[#f1f5ff]">
+                {formatCompactNumber(product.likeCount ?? 0)}
+              </span>
+            </div>
+          </div>
+
+          {/* Pricing, Wallet Balance & Purchase Actions Card */}
+          <div className="galaxy-glass flex flex-col gap-4 rounded-2xl border border-white/10 p-5 sm:p-6">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <div className="text-xs font-semibold text-[#9fb0d4]">Giá bán</div>
+                <div className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#f1f5ff] sm:text-3xl">
+                  {formatCurrency(displayPrice)}
+                </div>
+              </div>
+
+              <div className="text-right">
+                <div className="text-xs font-semibold text-[#9fb0d4]">Số dư</div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-[#d8e3ff]">
+                  {!isAuthenticated
+                    ? '0₫'
+                    : walletLoading
+                      ? 'Đang tải...'
+                      : formatCurrency(walletBalance ?? '0')}
+                </div>
+              </div>
+            </div>
+
+            <CartNotice notice={notice} />
+            {favoriteError && (
+              <div
+                className="rounded-xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+                role="alert"
+              >
+                {favoriteError}
+              </div>
+            )}
+
+            {/* Purchase Behavior */}
+            {!isAvailable ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+                  <Info size={16} weight="bold" className="shrink-0" />
+                  <span>
+                    {availability === 'RESERVED'
+                      ? 'Tài khoản này đang được khách hàng khác giữ chỗ.'
+                      : 'Tài khoản này đã được bán.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-white/10 px-6 text-sm font-bold text-[#7c8eb5]"
+                >
+                  {availability === 'RESERVED' ? 'Đang giữ' : 'Đã bán'}
+                </button>
+              </div>
+            ) : hasInsufficientBalance ? (
+              <div className="flex flex-col gap-3">
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-50/10 px-4 py-3 text-xs font-semibold text-amber-200"
+                >
+                  <Info size={16} weight="bold" className="shrink-0 text-amber-300" />
+                  <span>Số dư không đủ. Vui lòng nạp thêm.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(APP_CONSTANTS.ROUTES.WALLET)}
+                  className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eeb738] px-6 text-sm font-bold text-[#111827] shadow-[0_8px_22px_rgba(238,183,56,0.28)] transition-[transform,filter] hover:brightness-110 active:scale-[0.98]"
+                >
+                  <Wallet size={18} weight="bold" />
+                  <span>Nạp tiền ngay</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={adding}
+                  onClick={() => void handlePurchaseNow()}
+                  className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eeb738] px-6 text-sm font-bold text-[#111827] shadow-[0_8px_22px_rgba(238,183,56,0.28)] transition-[transform,filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 active:scale-[0.98]"
+                >
+                  <Lightning size={18} weight="fill" />
+                  <span>{adding ? 'Đang xử lý...' : 'Mua ngay'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={adding}
+                  onClick={() => void handleAddToCart()}
+                  className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 text-sm font-semibold text-[#f1f5ff] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <ShoppingCart size={18} weight="bold" />
+                  <span>Thêm vào giỏ</span>
+                </button>
+              </div>
+            )}
+
+            {/* Delivery & Support Guarantees */}
+            <ul className="flex flex-col gap-2 border-t border-white/10 pt-3 text-xs text-[#b4c2e0]">
               <li className="flex items-center gap-2">
-                <CheckCircle size={18} weight="fill" className="shrink-0 text-sky-300" />
-                <span>Bàn giao đầy đủ thông tin đăng nhập sau thanh toán</span>
+                <CheckCircle size={16} weight="regular" className="shrink-0 text-emerald-400" />
+                <span>Bàn giao thông tin sau thanh toán</span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle size={18} weight="fill" className="shrink-0 text-sky-300" />
-                <span>Ảnh chụp thực tế từ chủ shop cho từng tài khoản</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle size={18} weight="fill" className="shrink-0 text-sky-300" />
-                <span>Hỗ trợ đổi thông tin bảo mật ngay khi nhận kênh</span>
+                <CheckCircle size={16} weight="regular" className="shrink-0 text-emerald-400" />
+                <span>Hỗ trợ và bảo hành trực tiếp từ chủ shop</span>
               </li>
             </ul>
           </div>
         </div>
-
-        {/* Right Column: Title, Variants, Price & Actions */}
-        <div className="flex flex-col gap-6 lg:col-span-7">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-sky-300/20 bg-sky-400/10 px-3 py-1 text-xs font-bold text-[#c7d7f9]">
-                {product.category || 'TikTok'}
-              </span>
-              <Chip status={product.status}>{getProductStatusLabel(product)}</Chip>
-            </div>
-
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#f1f5ff] sm:text-3xl lg:text-4xl">
-              {product.name}
-            </h1>
-
-            <p className="text-sm leading-relaxed text-[#b4c2e0] sm:text-base">
-              {product.description}
-            </p>
-          </div>
-
-          {productVariants.length > 1 && (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[#f1f5ff]">Chọn phân loại</span>
-                <span className="text-xs text-[#9fb0d4]">{productVariants.length} lựa chọn</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {productVariants.map((variant) => {
-                  const isSelected = variant.id === selectedVariantId;
-                  return (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => handleVariantChange(variant.id)}
-                      className={cn(
-                        'flex flex-col items-start justify-center rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer',
-                        isSelected
-                          ? 'border-sky-400 bg-sky-400/15'
-                          : 'border-sky-300/20 bg-[#0b1328]/70 hover:border-sky-300/40'
-                      )}
-                    >
-                      <span className="text-sm font-bold text-[#f1f5ff]">
-                        {variant.name || product.name}
-                      </span>
-                      <span className="mt-1 font-mono text-xs font-semibold tabular-nums text-sky-300">
-                        {formatCurrency(variant.price)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Price Box */}
-          <div className="galaxy-glass flex items-center justify-between rounded-2xl p-5">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                Giá bán niêm yết
-              </div>
-              <div className="mt-1 font-mono text-3xl font-extrabold tabular-nums text-sky-300">
-                {formatCurrency(displayPrice)}
-              </div>
-            </div>
-          </div>
-
-          {/* Quantity & Actions */}
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-semibold text-[#b4c2e0]">Số lượng:</span>
-              <div className="flex items-center rounded-full border border-sky-300/20 bg-[#0b1328]/80 p-1">
-                <button
-                  type="button"
-                  aria-label="Giảm số lượng"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#d8e3ff] hover:bg-white/10 cursor-pointer"
-                >
-                  <Minus size={14} weight="bold" />
-                </button>
-                <span className="w-10 text-center font-mono text-sm font-bold tabular-nums text-[#f1f5ff]">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Tăng số lượng"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#d8e3ff] hover:bg-white/10 cursor-pointer"
-                >
-                  <Plus size={14} weight="bold" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Button size="lg" variant="secondary" onClick={handleAddToCart}>
-                Thêm vào giỏ
-              </Button>
-              <Button size="lg" variant="primary" onClick={handleBuyNow}>
-                Mua ngay
-              </Button>
-            </div>
-          </div>
-
-          {/* Service Commitments */}
-          <div className="grid grid-cols-1 gap-3 border-t border-sky-300/15 pt-5 md:grid-cols-3">
-            <InfoCard
-              label="Bảo hành"
-              title="Rõ ràng"
-              desc="Theo chính sách shop"
-              icon={<ShieldCheck size={20} weight="duotone" />}
-            />
-            <InfoCard
-              label="Thanh toán"
-              title="Ví tài khoản"
-              desc="Cộng tiền tự động"
-              icon={<Lightning size={20} weight="duotone" />}
-            />
-            <InfoCard
-              label="Hỗ trợ"
-              title="Trực tiếp"
-              desc="Từ chủ shop"
-              icon={<Headset size={20} weight="duotone" />}
-            />
-          </div>
-        </div>
       </div>
-
-      {/* Description & Policy Tabs */}
-      <div className="flex flex-col gap-5 border-t border-sky-300/15 pt-8">
-        <div className="flex gap-6 border-b border-sky-300/15">
-          <button
-            type="button"
-            onClick={() => setActiveTab('desc')}
-            className={cn(
-              'pb-3 text-sm font-bold transition-colors cursor-pointer sm:text-base',
-              activeTab === 'desc'
-                ? 'border-b-2 border-sky-400 text-sky-300'
-                : 'text-[#9fb0d4] hover:text-white'
-            )}
-          >
-            Mô tả &amp; Quy trình nhận kênh
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('policy')}
-            className={cn(
-              'pb-3 text-sm font-bold transition-colors cursor-pointer sm:text-base',
-              activeTab === 'policy'
-                ? 'border-b-2 border-sky-400 text-sky-300'
-                : 'text-[#9fb0d4] hover:text-white'
-            )}
-          >
-            Chính sách bảo hành
-          </button>
-        </div>
-
-        <div className="galaxy-glass rounded-2xl p-6 text-sm leading-relaxed text-[#b4c2e0] sm:p-8">
-          {activeTab === 'desc' ? (
-            <div className="flex flex-col gap-4">
-              <h3 className="text-base font-bold text-[#f1f5ff]">Chi tiết tài khoản {product.name}</h3>
-              <p>{product.description}</p>
-              <h4 className="font-bold text-[#f1f5ff]">Quy trình nhận tài khoản:</h4>
-              <ol className="list-inside list-decimal space-y-1.5">
-                <li>Nạp số dư ví qua mã QR hoặc thanh toán trực tiếp đơn hàng.</li>
-                <li>Hệ thống xác nhận đơn và cấp thông tin đăng nhập kèm hướng dẫn đổi bảo mật.</li>
-                <li>Kiểm tra lại thông số kênh và liên hệ chủ shop nếu cần hỗ trợ thêm.</li>
-              </ol>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <h3 className="text-base font-bold text-[#f1f5ff]">Cam kết bảo hành</h3>
-              <p>
-                Mỗi tài khoản TikTok bán ra đều được chủ shop kiểm tra trước khi đăng lên sàn.
-              </p>
-              <ul className="list-inside list-disc space-y-1.5">
-                <li>Hỗ trợ xử lý sự cố đăng nhập ban đầu ngay khi bàn giao.</li>
-                <li>Áp dụng đầy đủ điều khoản bảo hành và đổi trả công khai tại trang Chính sách.</li>
-              </ul>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {product.variants && product.variants.length > 1 && (
-        <div className="flex flex-col gap-4 pt-2">
-          <h2 className="text-xl font-extrabold text-[#f1f5ff]">Các phân loại khác</h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {product.variants.slice(0, 3).map((variant) => (
-              <VariantCard key={variant.id} variant={variant} />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function VariantCard({ variant }: { variant: ProductVariant }) {
-  return (
-    <div className="galaxy-glass flex flex-col gap-1.5 rounded-2xl p-5">
-      <span className="text-sm font-bold text-[#f1f5ff]">{variant.name}</span>
-      <span className="font-mono text-lg font-extrabold tabular-nums text-sky-300">
-        {formatCurrency(variant.price)}
-      </span>
-      <span className="text-xs text-[#9fb0d4]">
-        {variant.availableQuantity > 0 ? `Còn ${variant.availableQuantity}` : 'Hết hàng'}
-      </span>
     </div>
   );
 }

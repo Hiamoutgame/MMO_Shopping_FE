@@ -17,13 +17,23 @@ export interface CategoryDto {
 
 export interface ProductVariantDto {
   id: string;
-  sku: string;
   name: string;
   price: Money;
-  currency: string;
-  status: VariantStatus;
-  fulfillmentType: string;
   availableQuantity: number;
+}
+
+export interface ProductPublicMetadataDto {
+  followerCount?: number;
+  followingCount?: number;
+  videoCount?: number;
+  likeCount?: number;
+  averageLikes?: number;
+  averageViews?: number;
+  engagementRate?: number;
+  niche?: string;
+  verifiedBadge?: boolean;
+  maskedUsername?: string;
+  accountAge?: string;
 }
 
 export interface ProductListItemDto {
@@ -32,13 +42,17 @@ export interface ProductListItemDto {
   slug: string;
   description: string | null;
   imageUrls: string[] | null;
-  status: ProductStatus;
   minPrice: Money | null;
   totalAvailable: number;
   categories: CategoryDto[];
   variants: ProductVariantDto[];
-  createdAt: string;
-  updatedAt: string;
+  tags?: string[];
+  availabilityStatus?: 'AVAILABLE' | 'RESERVED' | 'SOLD';
+  maskedUsername?: string;
+  verifiedBadge?: boolean;
+  followerCount?: number;
+  likeCount?: number;
+  publicMetadata?: ProductPublicMetadataDto | null;
 }
 
 export interface ProductDetailDto {

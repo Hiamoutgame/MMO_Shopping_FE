@@ -232,6 +232,12 @@ export interface UpdateVariantRequest {
 
 export type InventoryStatus = 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'VOID';
 
+export interface InventoryPublicMetadata {
+  followerCount: number;
+  videoCount: number;
+  niche: string;
+}
+
 export interface AdminInventoryItemDto {
   id: string;
   productVariantId: string;
@@ -239,7 +245,10 @@ export interface AdminInventoryItemDto {
   status: InventoryStatus;
   reservedUntil: string | null;
   soldAt: string | null;
+  // Dòng nhập trước khi có trường này là object rỗng.
+  publicMetadata: Partial<InventoryPublicMetadata>;
   metadata: Record<string, unknown> | null;
+  costPrice: string | null;
   encryptionKeyVersion: number;
   createdAt: string;
   updatedAt: string;
@@ -253,6 +262,8 @@ export interface AdminInventoryQuery extends AdminPagedQuery {
 export interface CreateInventoryItemRequest {
   productVariantId: string;
   payload: Record<string, unknown>;
+  publicMetadata: InventoryPublicMetadata;
+  costPrice?: string | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -260,7 +271,101 @@ export interface UpdateInventoryItemRequest {
   productVariantId?: string;
   payload?: Record<string, unknown>;
   status?: InventoryStatus;
+  publicMetadata: InventoryPublicMetadata;
+  costPrice?: string | null;
   metadata?: Record<string, unknown>;
+}
+
+export type ImportColumnGroup = 'payload' | 'publicMetadata' | 'costPrice' | 'ignore';
+export type ImportFileType = 'TXT' | 'XLSX';
+
+export interface InventoryImportColumnMapping {
+  columnIndex: number;
+  group: ImportColumnGroup;
+  fieldKey?: string;
+}
+
+export interface InventoryImportPresetConfig {
+  delimiter?: string | null;
+  hasHeader: boolean;
+  sheetName?: string | null;
+  defaultCostPrice?: string | null;
+  columnMappings: InventoryImportColumnMapping[];
+}
+
+export interface InventoryImportPreset {
+  id: string;
+  name: string;
+  sourceName: string | null;
+  fileType: ImportFileType;
+  config: InventoryImportPresetConfig;
+  createdByAccountId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryImportPresetQuery extends AdminPagedQuery {
+  fileType?: ImportFileType;
+  search?: string;
+}
+
+export interface CreateInventoryImportPresetRequest {
+  name: string;
+  sourceName?: string;
+  fileType: ImportFileType;
+  config: InventoryImportPresetConfig;
+}
+
+export interface UpdateInventoryImportPresetRequest {
+  name?: string;
+  sourceName?: string | null;
+  fileType?: ImportFileType;
+  config?: InventoryImportPresetConfig;
+}
+
+export interface InventoryImportPreviewRequest {
+  productVariantId: string;
+  rows: string[][];
+  expectedColumnCount?: number;
+  columnMappings: InventoryImportColumnMapping[];
+  defaultCostPrice?: string | null;
+}
+
+export interface InventoryImportPreviewRow {
+  rowIndex: number;
+  valid: boolean;
+  columnCount: number;
+  payloadKeys: string[];
+  payloadMasked: Record<string, string>;
+  publicMetadata: Record<string, string | number>;
+  costPrice: string | null;
+  errors: string[];
+}
+
+export interface InventoryImportErrorRow {
+  rowIndex: number;
+  columnCount: number;
+  errors: string[];
+}
+
+export interface InventoryImportPreviewResponse {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  expectedColumnCount: number;
+  canImport: boolean;
+  previewRows: InventoryImportPreviewRow[];
+  errorRows: InventoryImportErrorRow[];
+}
+
+export interface InventoryBulkImportRequest extends InventoryImportPreviewRequest {
+  presetId?: string;
+}
+
+export interface InventoryBulkImportResponse {
+  importedCount: number;
+  productVariantId: string;
+  items: AdminInventoryItemDto[];
 }
 
 // ---------------------------------------------------------------------------
@@ -297,8 +402,14 @@ export interface AdminOrderDto {
   voucherId: string | null;
   orderNumber: string;
   orderType: string;
+  paymentMethod?: 'WALLET' | 'SEPAY_DIRECT' | null;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  email?: string | null;
+  paymentCode?: string | null;
+  paidAt?: string | null;
+  deliveredAt?: string | null;
+  expiresAt?: string | null;
   subtotal: Money;
   discountAmount: Money;
   totalAmount: Money;
@@ -311,6 +422,9 @@ export interface AdminOrderDto {
 export interface AdminOrderQuery extends AdminPagedQuery {
   accountId?: string;
   status?: OrderStatus;
+  search?: string;
+  paymentStatus?: PaymentStatus;
+  paymentMethod?: 'WALLET' | 'SEPAY_DIRECT';
 }
 
 export interface AdminVoucherDto {
@@ -408,6 +522,7 @@ export interface AdminPaymentQuery extends AdminPagedQuery {
 
 export interface AdminWalletLedgerQuery extends AdminPagedQuery {
   accountId?: string;
+  purpose?: string;
 }
 
 export type PaymentEventStatus =
@@ -486,3 +601,306 @@ export interface WalletReconciliationReport {
 // ---------------------------------------------------------------------------
 
 export type AdminPaged<T> = PaginatedResponse<T>;
+
+// ---------------------------------------------------------------------------
+// Accounts balance adjustment & own wallet credit (Section 4.2, 5)
+// ---------------------------------------------------------------------------
+
+export interface AdminLedger {
+  id: string;
+  walletId: string;
+  orderId: string | null;
+  paymentTransactionId: string | null;
+  type: 'CREDIT' | 'DEBIT';
+  amount: Money;
+  balanceBefore: Money;
+  balanceAfter: Money;
+  status: string;
+  purpose: string;
+  description: string | null;
+  reason: string | null;
+  createdByAccountId: string | null;
+  refType: string | null;
+  refId: string | null;
+  createdAt: string;
+}
+
+export interface AdjustBalanceRequest {
+  direction: 'CREDIT' | 'DEBIT';
+  amount: string;
+  reason: string;
+}
+
+export interface CreditOwnWalletRequest {
+  amount: string;
+}
+
+// ---------------------------------------------------------------------------
+// Support Tickets (Section 4.3, 5)
+// ---------------------------------------------------------------------------
+
+export type TicketStatus =
+  | 'OPEN'
+  | 'PENDING_ADMIN'
+  | 'PENDING_USER'
+  | 'RESOLVED'
+  | 'CLOSED';
+
+export interface TicketMessage {
+  id: string;
+  ticketId: string;
+  senderAccountId: string | null;
+  senderType: 'USER' | 'ADMIN' | 'SYSTEM';
+  body: string;
+  attachments: Record<string, unknown>[] | null;
+  createdAt: string;
+}
+
+export interface AdminTicketAccountSummary {
+  id: string;
+  email: string;
+  displayName: string | null;
+}
+
+export interface AdminTicket {
+  id: string;
+  accountId: string;
+  account?: AdminTicketAccountSummary | null;
+  subject: string;
+  status: TicketStatus;
+  lastMessageAt: string | null;
+  metadata: Record<string, unknown> | null;
+  messages?: TicketMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTicketQuery extends AdminPagedQuery {
+  status?: TicketStatus;
+  accountId?: string;
+  search?: string;
+}
+
+export interface TicketReplyRequest {
+  body: string;
+  attachments?: Record<string, unknown>[];
+}
+
+export interface UpdateTicketStatusRequest {
+  status: TicketStatus;
+  reason?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Activity Logs (Section 4.4, 5)
+// ---------------------------------------------------------------------------
+
+export type ActivityAction =
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILED'
+  | 'LOGOUT'
+  | 'PURCHASE'
+  | 'DEPOSIT'
+  | 'PASSWORD_CHANGED'
+  | 'PROFILE_UPDATED'
+  | 'IP_AUTO_BLOCKED'
+  | 'ACCOUNT_AUTO_LOCKED';
+
+export interface ActivityLog {
+  id: string;
+  accountId: string | null;
+  action: ActivityAction;
+  ipAddress: string | null;
+  userAgent: string | null;
+  refType: string | null;
+  refId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ActivityLogQuery extends AdminPagedQuery {
+  action?: ActivityAction;
+  accountId?: string;
+  ip?: string;
+  from?: string;
+  to?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Integration Endpoints (Section 4.5, 5)
+// ---------------------------------------------------------------------------
+
+export type IntegrationAuthType = 'NONE' | 'API_KEY' | 'BEARER_TOKEN' | 'HMAC';
+
+export interface IntegrationEndpoint {
+  id: string;
+  code: string;
+  name: string;
+  baseUrl: string;
+  submitPath: string;
+  callbackPath: string | null;
+  authType: IntegrationAuthType;
+  credentialsConfigured: boolean;
+  secretKeyVersion: number;
+  timeoutMs: number;
+  priority: number;
+  active: boolean;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IntegrationTestResult {
+  id: string;
+  ok: boolean;
+  statusCode: number | null;
+  latencyMs: number;
+  error?: string;
+}
+
+export interface IntegrationEndpointQuery extends AdminPagedQuery {
+  active?: boolean;
+}
+
+export interface CreateIntegrationEndpointRequest {
+  code: string;
+  name: string;
+  baseUrl: string;
+  authType: IntegrationAuthType;
+  timeoutMs: number;
+  priority: number;
+  active: boolean;
+  submitPath?: string;
+  callbackPath?: string;
+  credentials?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export type UpdateIntegrationEndpointRequest = Partial<
+  Omit<CreateIntegrationEndpointRequest, 'code' | 'credentials'>
+>;
+
+// ---------------------------------------------------------------------------
+// Coupons Scope & Stats (Section 4.6, 5)
+// ---------------------------------------------------------------------------
+
+export interface CouponStatsDto {
+  totalUsage: number;
+  uniqueUsers: number;
+  totalDiscount: Money;
+  averageDiscount: Money;
+}
+
+export interface CouponUsage {
+  id: string;
+  voucherId: string;
+  accountId: string;
+  orderId: string;
+  discountAmount: Money;
+  usedAt: string;
+}
+
+export interface CouponProductScopeDto {
+  id: string;
+  voucherId: string;
+  productId: string;
+  product?: { id: string; name: string; slug?: string } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Purchase & Cost Tiers (Section 4.9, 5)
+// ---------------------------------------------------------------------------
+
+export interface PurchaseBatch {
+  id: string;
+  productId: string;
+  batchNumber: string;
+  quantity: number;
+  costPerUnit: Money;
+  totalCost: Money;
+  supplier: string | null;
+  purchaseDate: string;
+  notes: string | null;
+}
+
+export interface CreatePurchaseBatchRequest {
+  productId: string;
+  batchNumber: string;
+  quantity: number;
+  costPerUnit: string;
+  purchaseDate: string;
+  supplier?: string;
+  notes?: string;
+}
+
+export interface UpdatePurchaseBatchRequest {
+  batchNumber?: string;
+  quantity?: number;
+  costPerUnit?: string;
+  supplier?: string;
+  purchaseDate?: string;
+  notes?: string;
+}
+
+export interface CostTier {
+  id: string;
+  productId: string;
+  quantityFrom: number;
+  quantityTo: number | null;
+  costPerUnit: Money;
+  isActive: boolean;
+}
+
+export interface CreateCostTierRequest {
+  productId: string;
+  quantityFrom: number;
+  costPerUnit: string;
+  quantityTo?: number;
+}
+
+export interface UpdateCostTierRequest {
+  quantityFrom?: number;
+  quantityTo?: number;
+  costPerUnit?: string;
+  isActive?: boolean;
+}
+
+export interface CostCalculationResult {
+  cost: Money;
+}
+
+export interface AverageCostResult {
+  averageCost: Money;
+}
+
+// ---------------------------------------------------------------------------
+// Analytics: Profit (Section 4.10, 5)
+// ---------------------------------------------------------------------------
+
+export interface ProfitRecord {
+  id: string;
+  orderId: string;
+  productId: string;
+  quantity: number;
+  revenue: Money;
+  cost: Money;
+  profit: Money;
+  profitMargin: string;
+  recordedAt: string;
+}
+
+export interface CreateProfitRecordRequest {
+  orderId: string;
+  productId: string;
+  quantity: number;
+  revenue: string;
+  cost: string;
+}
+
+export interface ProfitSummaryDto {
+  totalRevenue: Money;
+  totalCost: Money;
+  totalProfit: Money;
+  averageMargin: string;
+  recordCount: number;
+}

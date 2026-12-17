@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { cashbackApi } from '../../common/apis/cashbackApi';
+import { readApiError } from '../../common/libs/apiError';
 import { formatCurrency } from '../../common/libs/formatter';
 import { cashbackLinkSchema } from '../../common/libs/validation';
 import type { ApiError } from '../../common/models/common';
@@ -44,7 +45,7 @@ export default function CashbackLinkPage() {
     } catch (reason) {
       const apiError = reason as ApiError;
       if (apiError.errorCode === 'CASHBACK_REAUTH_REQUIRED') requireReconnect();
-      setError(apiError.message || 'Không thể tạo link hoàn phí.');
+      setError(readApiError(reason, 'Không thể tạo link hoàn phí.'));
     } finally {
       setLoading(false);
     }
