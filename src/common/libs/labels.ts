@@ -3,7 +3,6 @@ import type {
   ActivityAction,
   CategoryStatus,
   DiscountType,
-  FulfillmentType,
   IntegrationAuthType,
   InventoryStatus,
   OrderStatus,
@@ -12,7 +11,6 @@ import type {
   PaymentTransactionStatus,
   ProductStatus,
   TicketStatus,
-  VariantStatus,
   WalletTransactionType,
 } from '../models/admin';
 import type { CampaignStatus, ParticipantStatus } from '../models/chungSuc';
@@ -94,7 +92,7 @@ export const ROLE_CODE_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị viên',
 };
 
-export const CATALOG_ACTIVE_STATUS_LABELS: Record<CategoryStatus | VariantStatus, string> = {
+export const CATALOG_ACTIVE_STATUS_LABELS: Record<CategoryStatus, string> = {
   ACTIVE: 'Đang bán',
   INACTIVE: 'Ngừng bán',
 };
@@ -104,12 +102,6 @@ export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
   ACTIVE: 'Đang bán',
   INACTIVE: 'Ngừng bán',
   ARCHIVED: 'Đã lưu trữ',
-};
-
-export const FULFILLMENT_TYPE_LABELS: Record<FulfillmentType, string> = {
-  AUTO: 'Tự động',
-  MANUAL: 'Thủ công',
-  EXTERNAL: 'Qua hệ thống ngoài',
 };
 
 export const INVENTORY_STATUS_LABELS: Record<InventoryStatus, string> = {

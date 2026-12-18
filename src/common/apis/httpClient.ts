@@ -6,7 +6,6 @@ import axios, {
 } from 'axios';
 import type { ApiEnvelope, ApiError, ApiRequestOptions } from '../models/common';
 import { session } from './session';
-import { useMockApi } from '../const/mock';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -123,15 +122,6 @@ class HttpClient {
   }
 
   async request<T>(config: AxiosRequestConfig & { allowRawOrEmpty?: boolean }): Promise<T> {
-    if (useMockApi) {
-      const { mockRequest } = await import('../mocks/index');
-      return mockRequest({
-        path: config.url ?? '',
-        method: config.method?.toUpperCase() ?? 'GET',
-        body: config.data ?? {},
-        query: config.params ?? {},
-      }, session.getAccessToken()) as T;
-    }
     const { allowRawOrEmpty, ...axiosConfig } = config;
     try {
       const response = await this.instance.request<ApiEnvelope<T> | T>(axiosConfig);

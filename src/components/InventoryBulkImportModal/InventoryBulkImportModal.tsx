@@ -23,7 +23,6 @@ export interface InventoryBulkImportModalProps {
   onClose: () => void;
   products: AdminProductDto[];
   defaultProductId?: string;
-  defaultVariantId?: string;
   defaultPresetId?: string;
   onImported: (result: InventoryBulkImportResponse) => void;
 }
@@ -148,6 +147,8 @@ function validateMappingDrafts(
   drafts: ColumnMappingDraft[],
   expectedColumnCount: number,
   defaultCostPrice: string,
+  defaultPrice: string,
+  hasPriceColumn: boolean,
 ): string | null {
   if (expectedColumnCount < 1) {
     return 'Chưa có dữ liệu hoặc số cột chuẩn không hợp lệ.';
@@ -159,6 +160,9 @@ function validateMappingDrafts(
   }
   if (activeDrafts.filter((d) => d.group === 'costPrice').length > 1) {
     return 'Chỉ được gán tối đa 1 cột Giá vốn (costPrice).';
+  }
+  if (activeDrafts.filter((d) => d.group === 'price').length > 1) {
+    return 'Chỉ được gán tối đa 1 cột Giá bán (price).';
   }
 
   const payloadKeys = new Set<string>();
@@ -200,6 +204,14 @@ function validateMappingDrafts(
     return 'Giá vốn chung phải là số thập phân không âm hợp lệ (VD: 25000 hoặc 25000.0000).';
   }
 
+  const trimmedPrice = defaultPrice.trim();
+  if (!hasPriceColumn && !trimmedPrice) {
+    return 'Vui lòng map 1 cột Giá bán hoặc nhập Giá bán mặc định cho cả lô.';
+  }
+  if (trimmedPrice && !COST_PRICE_REGEX.test(trimmedPrice)) {
+    return 'Giá bán mặc định phải là số thập phân không âm hợp lệ (VD: 120000).';
+  }
+
   return null;
 }
 
@@ -220,7 +232,6 @@ function InventoryBulkImportBody({
   onClose,
   products,
   defaultProductId,
-  defaultVariantId,
   defaultPresetId,
   onImported,
 }: Omit<InventoryBulkImportModalProps, 'open'>) {
@@ -231,13 +242,8 @@ function InventoryBulkImportBody({
 
   const initialProduct =
     tiktokProducts.find((p) => p.id === defaultProductId) ?? tiktokProducts[0] ?? null;
-  const initialVariant =
-    initialProduct?.variants.find((v) => v.id === defaultVariantId) ??
-    initialProduct?.variants[0] ??
-    null;
 
   const [productId, setProductId] = useState(initialProduct?.id ?? '');
-  const [variantId, setVariantId] = useState(initialVariant?.id ?? '');
 
   // Presets
   const [presets, setPresets] = useState<InventoryImportPreset[]>([]);
@@ -271,6 +277,7 @@ function InventoryBulkImportBody({
     Array.from({ length: 8 }, (_, idx) => defaultMappingForColumn(idx)),
   );
   const [defaultCostPrice, setDefaultCostPrice] = useState('');
+  const [defaultPrice, setDefaultPrice] = useState('');
 
   // Server Preview & Import
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -372,6 +379,10 @@ function InventoryBulkImportBody({
     () => normalizedDrafts.slice(0, expectedColumnCount).some((d) => d.group === 'costPrice'),
     [expectedColumnCount, normalizedDrafts],
   );
+  const hasPriceColumn = useMemo(
+    () => normalizedDrafts.slice(0, expectedColumnCount).some((d) => d.group === 'price'),
+    [expectedColumnCount, normalizedDrafts],
+  );
 
   const mappingError = useMemo(() => {
     if (rawDataRows.length === 0) return null;
@@ -379,8 +390,10 @@ function InventoryBulkImportBody({
       normalizedDrafts,
       expectedColumnCount,
       hasCostColumn ? '' : defaultCostPrice,
+      defaultPrice,
+      hasPriceColumn,
     );
-  }, [defaultCostPrice, expectedColumnCount, hasCostColumn, normalizedDrafts, rawDataRows.length]);
+  }, [defaultCostPrice, defaultPrice, expectedColumnCount, hasCostColumn, hasPriceColumn, normalizedDrafts, rawDataRows.length]);
 
   const evaluations = useMemo<ParsedRowEvaluation[]>(() => {
     const activeMappings = normalizedDrafts.slice(0, expectedColumnCount);
@@ -400,6 +413,12 @@ function InventoryBulkImportBody({
               hasPayloadValue = true;
             } else if (mapping.group === 'costPrice' && val !== '' && !COST_PRICE_REGEX.test(val)) {
               errors.push(`Cột ${colIdx + 1} (Giá vốn): giá trị không hợp lệ.`);
+            } else if (mapping.group === 'price') {
+              if (val === '' && !defaultPrice.trim()) {
+                errors.push(`Cột ${colIdx + 1} (Giá bán): thiếu giá và không có giá mặc định.`);
+              } else if (val !== '' && !COST_PRICE_REGEX.test(val)) {
+                errors.push(`Cột ${colIdx + 1} (Giá bán): giá trị không hợp lệ.`);
+              }
             } else if (mapping.group === 'publicMetadata' && val !== '') {
               const key = mapping.fieldKey.trim();
               if ((key === 'followerCount' || key === 'videoCount') && !/^\d{1,10}$/.test(val)) {
@@ -420,7 +439,7 @@ function InventoryBulkImportBody({
         };
       })
       .filter((item): item is ParsedRowEvaluation => item !== null);
-  }, [expectedColumnCount, hasHeader, ignoredRows, normalizedDrafts, rawDataRows, rowEdits]);
+  }, [defaultPrice, expectedColumnCount, hasHeader, ignoredRows, normalizedDrafts, rawDataRows, rowEdits]);
 
   const invalidRows = useMemo(
     () => evaluations.filter((row) => row.errors.length > 0),
@@ -431,9 +450,6 @@ function InventoryBulkImportBody({
     () => Object.values(ignoredRows).filter(Boolean).length,
     [ignoredRows],
   );
-
-  const selectedProduct = tiktokProducts.find((p) => p.id === productId) ?? null;
-  const availableVariants = selectedProduct?.variants ?? [];
 
   const resetParsedEdits = () => {
     setRowEdits({});
@@ -507,6 +523,8 @@ function InventoryBulkImportBody({
       normalizedDrafts,
       expectedColumnCount,
       hasCostColumn ? '' : defaultCostPrice,
+      defaultPrice,
+      hasPriceColumn,
     );
     if (err) {
       setError(err);
@@ -611,7 +629,7 @@ function InventoryBulkImportBody({
         nextItem.fieldKey = PAYLOAD_SUGGESTIONS[colIdx] ?? `field_${colIdx + 1}`;
       } else if (patch.group === 'publicMetadata' && !nextItem.fieldKey) {
         nextItem.fieldKey = 'niche';
-      } else if (patch.group === 'costPrice' || patch.group === 'ignore') {
+      } else if (patch.group === 'costPrice' || patch.group === 'price' || patch.group === 'ignore') {
         nextItem.fieldKey = '';
       }
       base[colIdx] = nextItem;
@@ -636,7 +654,7 @@ function InventoryBulkImportBody({
   const buildRowsPayload = () => evaluations.map((row) => row.cells);
 
   const canRunPreview =
-    Boolean(variantId) &&
+    Boolean(productId) &&
     evaluations.length > 0 &&
     evaluations.length <= MAX_IMPORT_ROWS &&
     !mappingError &&
@@ -653,12 +671,13 @@ function InventoryBulkImportBody({
     setError(null);
     try {
       const res = await adminInventoryApi.previewImport({
-        productVariantId: variantId,
+        productId,
         rows: buildRowsPayload(),
         expectedColumnCount,
         columnMappings: toColumnMappings(normalizedDrafts, expectedColumnCount),
         defaultCostPrice:
           !hasCostColumn && defaultCostPrice.trim() ? defaultCostPrice.trim() : null,
+        defaultPrice: defaultPrice.trim() ? defaultPrice.trim() : null,
       });
       setServerPreview(res);
     } catch (err) {
@@ -675,12 +694,13 @@ function InventoryBulkImportBody({
     try {
       const res = await adminInventoryApi.bulkImport(
         {
-          productVariantId: variantId,
+          productId,
           rows: buildRowsPayload(),
           expectedColumnCount,
           columnMappings: toColumnMappings(normalizedDrafts, expectedColumnCount),
           defaultCostPrice:
             !hasCostColumn && defaultCostPrice.trim() ? defaultCostPrice.trim() : null,
+          defaultPrice: defaultPrice.trim() ? defaultPrice.trim() : null,
           ...(selectedPresetId ? { presetId: selectedPresetId } : {}),
         },
         idempotencyKey,
@@ -745,7 +765,7 @@ function InventoryBulkImportBody({
             Đã nhập thành công {importResult.importedCount} tài khoản TikTok vào kho!
           </p>
           <p className="text-xs text-[#DCE4F8]">
-            Dữ liệu tài khoản đã được mã hóa an toàn và sẵn sàng bán trên cửa hàng.
+            Dữ liệu tài khoản đã được mã hóa an toàn. Hãy mở từng tài khoản ở danh sách kho để tải ảnh xem trước (previewImages) trước khi mở bán trên sàn.
           </p>
         </div>
       ) : (
@@ -759,38 +779,32 @@ function InventoryBulkImportBody({
             </p>
           )}
 
-          {/* 1. Chọn sản phẩm TikTok & Phân loại */}
+          {/* 1. Chọn Kho TikTok */}
           <section className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#07080D] p-4 md:grid-cols-2">
             <AdminSelectField
-              label="Sản phẩm TikTok"
+              label="Kho TikTok"
               value={productId}
               disabled={importing}
               onChange={(e) => {
-                const nextId = e.target.value;
-                const prod = tiktokProducts.find((p) => p.id === nextId);
-                setProductId(nextId);
-                setVariantId(prod?.variants[0]?.id ?? '');
+                setProductId(e.target.value);
                 setServerPreview(null);
               }}
               options={
                 tiktokProducts.length
                   ? tiktokProducts.map((p) => ({ label: p.name, value: p.id }))
-                  : [{ label: 'Không có sản phẩm TikTok', value: '' }]
+                  : [{ label: 'Chưa có Kho TikTok nào', value: '' }]
               }
             />
-            <AdminSelectField
-              label="Phân loại (SKU)"
-              value={variantId}
+            <AdminField
+              label={hasPriceColumn ? 'Giá bán mặc định (khi ô giá trống)' : 'Giá bán mặc định cho cả lô (VND)'}
+              placeholder="VD: 120000"
+              inputMode="decimal"
+              value={defaultPrice}
               disabled={importing}
               onChange={(e) => {
-                setVariantId(e.target.value);
+                setDefaultPrice(e.target.value);
                 setServerPreview(null);
               }}
-              options={
-                availableVariants.length
-                  ? availableVariants.map((v) => ({ label: `${v.name} (${v.sku})`, value: v.id }))
-                  : [{ label: 'Sản phẩm chưa có phân loại', value: '' }]
-              }
             />
           </section>
 
@@ -1082,6 +1096,7 @@ function InventoryBulkImportBody({
                             >
                               <option value="payload">Mã hóa — bí mật (payload)</option>
                               <option value="publicMetadata">Công khai (publicMetadata)</option>
+                              <option value="price">Giá bán từng dòng (price)</option>
                               <option value="costPrice">Giá vốn từng dòng</option>
                               <option value="ignore">Bỏ qua cột này</option>
                             </select>
@@ -1318,6 +1333,7 @@ function InventoryBulkImportBody({
                         <th className="px-3 py-2">Dòng</th>
                         <th className="px-3 py-2">Payload (đã che)</th>
                         <th className="px-3 py-2">Thông tin công khai</th>
+                        <th className="px-3 py-2">Giá bán</th>
                         <th className="px-3 py-2">Giá vốn</th>
                       </tr>
                     </thead>
@@ -1330,6 +1346,9 @@ function InventoryBulkImportBody({
                           </td>
                           <td className="px-3 py-2 font-mono text-emerald-300">
                             {JSON.stringify(pr.publicMetadata)}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-amber-300">
+                            {pr.price ? formatCurrency(pr.price) : '-'}
                           </td>
                           <td className="px-3 py-2 font-mono text-sky-300">
                             {pr.costPrice ? formatCurrency(pr.costPrice) : '-'}
@@ -1363,18 +1382,16 @@ export function InventoryBulkImportModal({
   onClose,
   products,
   defaultProductId,
-  defaultVariantId,
   defaultPresetId,
   onImported,
 }: InventoryBulkImportModalProps) {
   if (!open) return null;
   return (
     <InventoryBulkImportBody
-      key={`${defaultProductId ?? ''}-${defaultVariantId ?? ''}-${defaultPresetId ?? ''}`}
+      key={`${defaultProductId ?? ''}-${defaultPresetId ?? ''}`}
       onClose={onClose}
       products={products}
       defaultProductId={defaultProductId}
-      defaultVariantId={defaultVariantId}
       defaultPresetId={defaultPresetId}
       onImported={onImported}
     />

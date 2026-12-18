@@ -4,15 +4,9 @@ export type ProductUiStatus = 'online' | 'offline' | 'out_of_stock';
 
 export type AccountAvailability = 'AVAILABLE' | 'RESERVED' | 'SOLD';
 
-export interface ProductVariant {
-  id: string;
-  name: string;
-  price: Money;
-  availableQuantity: number;
-}
-
 export interface Product {
   id: string;
+  productId?: string;
   name: string;
   slug?: string;
   description: string;
@@ -29,14 +23,14 @@ export interface Product {
   likeCount?: number;
   videoCount?: number;
   engagementRate?: number;
+  niche?: string;
+  warrantyDurationDays?: number | null;
   metaTags?: string[];
   imageUrl?: string;
   imageUrls?: string[];
   isPopular?: boolean;
   groupId?: string;
-  variantLabel?: string;
   totalAvailable?: number;
-  variants?: ProductVariant[];
 }
 
 export type ProductCategory =

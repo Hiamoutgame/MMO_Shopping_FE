@@ -2,9 +2,9 @@ import type { Money } from './common';
 
 export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'DRAFT' | 'ARCHIVED';
 
-export type VariantStatus = 'ACTIVE' | 'INACTIVE';
-
 export type CategoryStatus = 'ACTIVE' | 'INACTIVE';
+
+export type ListingSort = 'newest' | 'price_asc' | 'price_desc';
 
 export interface CategoryDto {
   id: string;
@@ -13,13 +13,6 @@ export interface CategoryDto {
   status?: CategoryStatus;
   parentId?: string | null;
   description?: string | null;
-}
-
-export interface ProductVariantDto {
-  id: string;
-  name: string;
-  price: Money;
-  availableQuantity: number;
 }
 
 export interface ProductPublicMetadataDto {
@@ -34,6 +27,9 @@ export interface ProductPublicMetadataDto {
   verifiedBadge?: boolean;
   maskedUsername?: string;
   accountAge?: string;
+  lastActiveDate?: string;
+  region?: string;
+  language?: string;
 }
 
 export interface ProductListItemDto {
@@ -44,8 +40,8 @@ export interface ProductListItemDto {
   imageUrls: string[] | null;
   minPrice: Money | null;
   totalAvailable: number;
+  warrantyDurationDays?: number | null;
   categories: CategoryDto[];
-  variants: ProductVariantDto[];
   tags?: string[];
   availabilityStatus?: 'AVAILABLE' | 'RESERVED' | 'SOLD';
   maskedUsername?: string;
@@ -66,4 +62,36 @@ export interface ProductListQuery {
   minPrice?: string;
   maxPrice?: string;
   inStock?: boolean;
+}
+
+export interface ListingItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  price: Money;
+  warrantyDurationDays: number | null;
+  previewImages: string[];
+  publicMetadata: ProductPublicMetadataDto;
+  createdAt: string;
+}
+
+export interface ListingDetailItemDto extends ListingItemDto {
+  productDescription: string | null;
+  productImageUrls: string[];
+}
+
+export interface ListingDetailDto {
+  listing: ListingDetailItemDto;
+}
+
+export interface ListingQuery {
+  page?: number;
+  pageSize?: number;
+  productId?: string;
+  categoryId?: string;
+  search?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  sort?: ListingSort;
 }

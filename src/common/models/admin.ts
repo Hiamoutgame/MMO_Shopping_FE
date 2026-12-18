@@ -116,13 +116,11 @@ export interface UpdateAccountRequest {
 }
 
 // ---------------------------------------------------------------------------
-// Catalog: categories / products / variants
+// Catalog: categories / products (Kho)
 // ---------------------------------------------------------------------------
 
 export type CategoryStatus = 'ACTIVE' | 'INACTIVE';
 export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'DRAFT' | 'ARCHIVED';
-export type VariantStatus = 'ACTIVE' | 'INACTIVE';
-export type FulfillmentType = 'AUTO' | 'MANUAL' | 'EXTERNAL';
 
 export interface AdminCategoryDto {
   id: string;
@@ -135,18 +133,6 @@ export interface AdminCategoryDto {
   updatedAt: string;
 }
 
-export interface AdminVariantDto {
-  id: string;
-  sku: string;
-  name: string;
-  price: Money;
-  currency: string;
-  status: VariantStatus;
-  fulfillmentType: FulfillmentType;
-  warrantyDays: number | null;
-  availableQuantity: number;
-}
-
 export interface AdminProductDto {
   id: string;
   name: string;
@@ -156,7 +142,9 @@ export interface AdminProductDto {
   status: ProductStatus;
   primaryCategory: { id: string; name: string; slug: string } | null;
   categories: { id: string; name: string; slug: string }[];
-  variants: AdminVariantDto[];
+  warrantyDurationDays: number | null;
+  availableCount: number;
+  inventoryCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -195,6 +183,7 @@ export interface CreateProductRequest {
   imageUrls?: string[];
   categoryIds?: string[];
   primaryCategoryId?: string | null;
+  warrantyDurationDays?: number | null;
   status?: ProductStatus;
 }
 
@@ -205,25 +194,8 @@ export interface UpdateProductRequest {
   imageUrls?: string[];
   categoryIds?: string[];
   primaryCategoryId?: string | null;
+  warrantyDurationDays?: number | null;
   status?: ProductStatus;
-}
-
-export interface CreateVariantRequest {
-  sku: string;
-  name: string;
-  price: string;
-  currency?: string;
-  status?: VariantStatus;
-  fulfillmentType: FulfillmentType;
-  warrantyDays?: number | null;
-}
-
-export interface UpdateVariantRequest {
-  name?: string;
-  price?: string;
-  status?: VariantStatus;
-  fulfillmentType?: FulfillmentType;
-  warrantyDays?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -240,11 +212,14 @@ export interface InventoryPublicMetadata {
 
 export interface AdminInventoryItemDto {
   id: string;
-  productVariantId: string;
+  productId: string;
+  price: Money;
+  product: { id: string; name: string; slug: string } | null;
   orderItemId: string | null;
   status: InventoryStatus;
   reservedUntil: string | null;
   soldAt: string | null;
+  previewImages: string[];
   // Dòng nhập trước khi có trường này là object rỗng.
   publicMetadata: Partial<InventoryPublicMetadata>;
   metadata: Record<string, unknown> | null;
@@ -256,27 +231,31 @@ export interface AdminInventoryItemDto {
 
 export interface AdminInventoryQuery extends AdminPagedQuery {
   status?: InventoryStatus;
-  productVariantId?: string;
+  productId?: string;
 }
 
 export interface CreateInventoryItemRequest {
-  productVariantId: string;
+  productId: string;
+  price: string;
   payload: Record<string, unknown>;
   publicMetadata: InventoryPublicMetadata;
   costPrice?: string | null;
+  previewImages?: string[];
   metadata?: Record<string, unknown>;
 }
 
 export interface UpdateInventoryItemRequest {
-  productVariantId?: string;
+  productId?: string;
+  price?: string;
   payload?: Record<string, unknown>;
   status?: InventoryStatus;
-  publicMetadata: InventoryPublicMetadata;
+  publicMetadata?: Partial<InventoryPublicMetadata>;
   costPrice?: string | null;
+  previewImages?: string[];
   metadata?: Record<string, unknown>;
 }
 
-export type ImportColumnGroup = 'payload' | 'publicMetadata' | 'costPrice' | 'ignore';
+export type ImportColumnGroup = 'payload' | 'publicMetadata' | 'costPrice' | 'price' | 'ignore';
 export type ImportFileType = 'TXT' | 'XLSX';
 
 export interface InventoryImportColumnMapping {
@@ -324,11 +303,12 @@ export interface UpdateInventoryImportPresetRequest {
 }
 
 export interface InventoryImportPreviewRequest {
-  productVariantId: string;
+  productId: string;
   rows: string[][];
   expectedColumnCount?: number;
   columnMappings: InventoryImportColumnMapping[];
   defaultCostPrice?: string | null;
+  defaultPrice?: string | null;
 }
 
 export interface InventoryImportPreviewRow {
@@ -339,7 +319,8 @@ export interface InventoryImportPreviewRow {
   payloadMasked: Record<string, string>;
   publicMetadata: Record<string, string | number>;
   costPrice: string | null;
-  errors: string[];
+  price: string | null;
+  errors?: string[];
 }
 
 export interface InventoryImportErrorRow {
@@ -364,7 +345,7 @@ export interface InventoryBulkImportRequest extends InventoryImportPreviewReques
 
 export interface InventoryBulkImportResponse {
   importedCount: number;
-  productVariantId: string;
+  productId: string;
   items: AdminInventoryItemDto[];
 }
 
@@ -386,10 +367,10 @@ export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT';
 
 export interface AdminOrderItemDto {
   id: string;
-  productVariantId: string;
+  productId?: string | null;
   productName: string;
-  variantName: string;
-  sku: string;
+  variantName: string | null;
+  sku: string | null;
   unitPrice: Money;
   quantity: number;
   totalAmount: Money;

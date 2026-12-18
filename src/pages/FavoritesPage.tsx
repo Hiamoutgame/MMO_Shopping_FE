@@ -210,7 +210,7 @@ export default function FavoritesPage() {
                 key={entry.productId}
                 className="galaxy-glass flex flex-col justify-between overflow-hidden rounded-2xl"
               >
-                <Link to={`/products/${product.id}`} className="block overflow-hidden bg-[#070d1f]">
+                <Link to={`${APP_CONSTANTS.ROUTES.PRODUCTS}?productId=${encodeURIComponent(product.id)}`} className="block overflow-hidden bg-[#070d1f]">
                   {imageUrl ? (
                     <img
                       src={imageUrl}
@@ -237,7 +237,7 @@ export default function FavoritesPage() {
                       </span>
                     </div>
                     <Link
-                      to={`/products/${product.id}`}
+                      to={`${APP_CONSTANTS.ROUTES.PRODUCTS}?productId=${encodeURIComponent(product.id)}`}
                       className="line-clamp-2 text-base font-bold text-[#f1f5ff] hover:text-sky-300"
                     >
                       {product.name}
@@ -263,7 +263,7 @@ export default function FavoritesPage() {
                         <Heart size={15} weight="fill" className="text-rose-300" />
                         {isRemoving ? 'Đang xóa...' : 'Bỏ thích'}
                       </Button>
-                      <Link to={`/products/${product.id}`}>
+                      <Link to={`${APP_CONSTANTS.ROUTES.PRODUCTS}?productId=${encodeURIComponent(product.id)}`}>
                         <Button variant="primary" size="sm">
                           Xem
                         </Button>

@@ -199,10 +199,11 @@ export interface RevokePartnerApiKeyResponse {
 
 export interface PartnerOrderItemDto {
   id: string;
-  productVariantId: string;
+  productId?: string | null;
+  productVariantId?: string | null;
   productName: string;
-  variantName: string;
-  sku: string;
+  variantName: string | null;
+  sku: string | null;
   unitPrice: Money;
   quantity: number;
   totalAmount: Money;

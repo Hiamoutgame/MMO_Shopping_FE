@@ -9,15 +9,14 @@ import {
   SealCheck,
   ShoppingCart,
   Users,
-  Wallet,
+  VideoCamera,
 } from '@phosphor-icons/react';
 import { catalogApi } from '../common/apis/catalogApi';
 import { shoppingApi } from '../common/apis/shoppingApi';
 import { walletApi } from '../common/apis/walletApi';
-import { mapProductDto } from '../common/mapping/catalog';
+import { mapListingDto } from '../common/mapping/catalog';
 import type { Product } from '../common/models/product';
 import {
-  compareDecimalStrings,
   formatCompactNumber,
   formatCurrency,
 } from '../common/libs/formatter';
@@ -55,11 +54,15 @@ export default function ProductDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [walletBalance, setWalletBalance] = useState<string | null>(null);
-  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletState, setWalletState] = useState<{ loaded: boolean; balance: string | null }>({
+    loaded: false,
+    balance: null,
+  });
 
   const { addToCart, pending: adding, notice } = useAddToCart();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const walletBalance = walletState.balance;
+  const walletLoading = isAuthenticated && !walletState.loaded;
   const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
   const pendingFavoriteIds = useFavoritesStore((state) => state.pendingIds);
   const ensureFavoritesLoaded = useFavoritesStore((state) => state.ensureLoaded);
@@ -82,15 +85,11 @@ export default function ProductDetailPage() {
       try {
         const res = await walletApi.getWallet();
         if (!cancelled) {
-          setWalletBalance(res.wallet.balance);
+          setWalletState({ loaded: true, balance: res.wallet.balance });
         }
       } catch {
         if (!cancelled) {
-          setWalletBalance(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setWalletLoading(false);
+          setWalletState({ loaded: true, balance: null });
         }
       }
     })();
@@ -106,16 +105,27 @@ export default function ProductDetailPage() {
     forceNextFetchRef.current = false;
     (async () => {
       try {
-        const result = await catalogApi.getProduct(id, force ? { force: true } : undefined);
+        const result = await catalogApi.getListing(id, force ? { force: true } : undefined);
         if (cancelled) return;
-        setProduct(mapProductDto(result.product));
+        setProduct(mapListingDto(result.listing));
         setNotFound(false);
         setError(null);
       } catch (err) {
         if (cancelled) return;
         const apiError = err as { status?: number | null };
         if (apiError.status === 404) {
-          setNotFound(true);
+          // Hỗ trợ liên kết cũ theo ID Kho (ví dụ từ trang Yêu thích): chuyển sang lưới lọc theo Kho.
+          try {
+            await catalogApi.getProduct(id, force ? { force: true } : undefined);
+            if (!cancelled) {
+              navigate(`${APP_CONSTANTS.ROUTES.PRODUCTS}?productId=${encodeURIComponent(id)}`, {
+                replace: true,
+              });
+            }
+            return;
+          } catch {
+            if (!cancelled) setNotFound(true);
+          }
         } else {
           setError(readApiError(err, 'Không thể tải thông tin kênh.'));
         }
@@ -128,13 +138,15 @@ export default function ProductDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, reloadKey]);
+  }, [id, navigate, reloadKey]);
+
+  const ownerProductId = product?.productId ?? '';
 
   useEffect(() => {
-    if (!id || !product || viewRecordedRef.current) return;
+    if (!ownerProductId || !product || viewRecordedRef.current) return;
     viewRecordedRef.current = true;
 
-    const payload: { productId: string; sessionId?: string } = { productId: id };
+    const payload: { productId: string; sessionId?: string } = { productId: ownerProductId };
     if (!isAuthenticated) {
       payload.sessionId = getAnonymousSessionId();
     }
@@ -142,20 +154,20 @@ export default function ProductDetailPage() {
     shoppingApi.recordProductView(payload).catch(() => {
       // View tracking failure không chặn việc xem chi tiết.
     });
-  }, [id, product, isAuthenticated]);
+  }, [ownerProductId, product, isAuthenticated]);
 
-  const isFavorite = Boolean(id && isAuthenticated && favoriteIds.includes(id));
-  const favoritePending = Boolean(id && pendingFavoriteIds.includes(id));
+  const isFavorite = Boolean(ownerProductId && isAuthenticated && favoriteIds.includes(ownerProductId));
+  const favoritePending = Boolean(ownerProductId && pendingFavoriteIds.includes(ownerProductId));
 
   const handleToggleFavorite = async () => {
-    if (!id) return;
+    if (!ownerProductId || !id) return;
     if (!isAuthenticated) {
       navigate(loginPathFor(`/products/${id}`));
       return;
     }
     setFavoriteError(null);
     try {
-      await toggleFavorite(id);
+      await toggleFavorite(ownerProductId);
     } catch (err) {
       setFavoriteError(readApiError(err, 'Không thể cập nhật trạng thái yêu thích.'));
     }
@@ -211,50 +223,25 @@ export default function ProductDetailPage() {
     );
   }
 
-  const sellableVariant =
-    (product.variants ?? []).find((variant) => variant.availableQuantity > 0) ??
-    product.variants?.[0] ??
-    null;
-
-  const availability =
-    product.availabilityStatus ??
-    (product.status === 'online' ? 'AVAILABLE' : product.status === 'offline' ? 'RESERVED' : 'SOLD');
-  const isAvailable =
-    availability === 'AVAILABLE' &&
-    product.status === 'online' &&
-    (product.totalAvailable ?? sellableVariant?.availableQuantity ?? 0) > 0;
-
-  const displayPrice = product.price || sellableVariant?.price || '0';
-  const hasInsufficientBalance =
-    isAuthenticated &&
-    !walletLoading &&
-    walletBalance !== null &&
-    compareDecimalStrings(walletBalance, displayPrice) < 0;
+  const availability = product.availabilityStatus ?? 'AVAILABLE';
+  const isAvailable = availability === 'AVAILABLE' && product.status === 'online';
+  const displayPrice = product.price || '0';
 
   const handlePurchaseNow = async () => {
     if (!isAvailable || adding) return;
     if (!isAuthenticated) {
-      navigate(loginPathFor(`/products/${product.id}`));
+      await addToCart(product.id, product.name, { redirectToLogin: true });
       return;
     }
-    if (hasInsufficientBalance) {
-      navigate(APP_CONSTANTS.ROUTES.WALLET);
-      return;
-    }
-    if (!sellableVariant) return;
-    const ok = await addToCart(sellableVariant.id, 1, product.name);
+    const ok = await addToCart(product.id, product.name);
     if (ok) {
       navigate(APP_CONSTANTS.ROUTES.CART);
     }
   };
 
   const handleAddToCart = async () => {
-    if (!isAvailable || adding || !sellableVariant) return;
-    if (!isAuthenticated) {
-      navigate(loginPathFor(`/products/${product.id}`));
-      return;
-    }
-    await addToCart(sellableVariant.id, 1, product.name);
+    if (!isAvailable || adding) return;
+    await addToCart(product.id, product.name);
   };
 
   return (
@@ -324,7 +311,7 @@ export default function ProductDetailPage() {
                   'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer disabled:opacity-60',
                   isFavorite
                     ? 'border-rose-400/50 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                    : 'border-white/15 bg-[#0b1224]/80 text-[#b4c2e0] hover:border-rose-300/40 hover:text-rose-200'
+                    : 'border-white/15 bg-[#0b1224]/80 text-[#b4c2e0] hover:border-rose-300/40 hover:text-rose-200',
                 )}
               >
                 <Heart size={18} weight={isFavorite ? 'fill' : 'regular'} />
@@ -361,13 +348,25 @@ export default function ProductDetailPage() {
 
             <div className="flex flex-1 flex-col gap-1 px-5 py-4">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9fb0d4]">
-                <Heart size={14} weight="regular" />
-                Lượt thích
+                <VideoCamera size={14} weight="regular" />
+                Số video
               </span>
               <span className="font-mono text-2xl font-extrabold tabular-nums text-[#f1f5ff]">
-                {formatCompactNumber(product.likeCount ?? 0)}
+                {formatCompactNumber(product.videoCount ?? 0)}
               </span>
             </div>
+
+            {product.likeCount !== undefined && (
+              <div className="flex flex-1 flex-col gap-1 px-5 py-4">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#9fb0d4]">
+                  <Heart size={14} weight="regular" />
+                  Lượt thích
+                </span>
+                <span className="font-mono text-2xl font-extrabold tabular-nums text-[#f1f5ff]">
+                  {formatCompactNumber(product.likeCount)}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Pricing, Wallet Balance & Purchase Actions Card */}
@@ -381,10 +380,10 @@ export default function ProductDetailPage() {
               </div>
 
               <div className="text-right">
-                <div className="text-xs font-semibold text-[#9fb0d4]">Số dư</div>
+                <div className="text-xs font-semibold text-[#9fb0d4]">Số dư ví</div>
                 <div className="mt-1 font-mono text-base font-bold tabular-nums text-[#d8e3ff]">
                   {!isAuthenticated
-                    ? '0₫'
+                    ? 'Chưa đăng nhập'
                     : walletLoading
                       ? 'Đang tải...'
                       : formatCurrency(walletBalance ?? '0')}
@@ -421,24 +420,6 @@ export default function ProductDetailPage() {
                   {availability === 'RESERVED' ? 'Đang giữ' : 'Đã bán'}
                 </button>
               </div>
-            ) : hasInsufficientBalance ? (
-              <div className="flex flex-col gap-3">
-                <div
-                  role="alert"
-                  className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-50/10 px-4 py-3 text-xs font-semibold text-amber-200"
-                >
-                  <Info size={16} weight="bold" className="shrink-0 text-amber-300" />
-                  <span>Số dư không đủ. Vui lòng nạp thêm.</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate(APP_CONSTANTS.ROUTES.WALLET)}
-                  className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eeb738] px-6 text-sm font-bold text-[#111827] shadow-[0_8px_22px_rgba(238,183,56,0.28)] transition-[transform,filter] hover:brightness-110 active:scale-[0.98]"
-                >
-                  <Wallet size={18} weight="bold" />
-                  <span>Nạp tiền ngay</span>
-                </button>
-              </div>
             ) : (
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <button
@@ -448,7 +429,7 @@ export default function ProductDetailPage() {
                   className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eeb738] px-6 text-sm font-bold text-[#111827] shadow-[0_8px_22px_rgba(238,183,56,0.28)] transition-[transform,filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 active:scale-[0.98]"
                 >
                   <Lightning size={18} weight="fill" />
-                  <span>{adding ? 'Đang xử lý...' : 'Mua ngay'}</span>
+                  <span>{adding ? 'Đang xử lý...' : 'Mua ngay (Ví / QR)'}</span>
                 </button>
 
                 <button
@@ -467,11 +448,15 @@ export default function ProductDetailPage() {
             <ul className="flex flex-col gap-2 border-t border-white/10 pt-3 text-xs text-[#b4c2e0]">
               <li className="flex items-center gap-2">
                 <CheckCircle size={16} weight="regular" className="shrink-0 text-emerald-400" />
-                <span>Bàn giao thông tin sau thanh toán</span>
+                <span>Bàn giao thông tin đăng nhập tự động ngay sau khi thanh toán</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle size={16} weight="regular" className="shrink-0 text-emerald-400" />
-                <span>Hỗ trợ và bảo hành trực tiếp từ chủ shop</span>
+                <span>
+                  {product.warrantyDurationDays && product.warrantyDurationDays > 0
+                    ? `Bảo hành ${product.warrantyDurationDays} ngày trực tiếp từ chủ shop`
+                    : 'Hỗ trợ trực tiếp từ chủ shop'}
+                </span>
               </li>
             </ul>
           </div>

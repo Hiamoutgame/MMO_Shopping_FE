@@ -529,9 +529,10 @@ export default function AdminOrdersPage() {
                     {selected.items.map((item) => (
                       <tr key={item.id}>
                         <td className="px-3 py-2 text-[#DCE4F8]">
-                          {item.productName} / {item.variantName}
+                          {item.productName}
+                          {item.variantName ? ` / ${item.variantName}` : ''}
                         </td>
-                        <td className="px-3 py-2 font-mono text-[#94A3B8]">{item.sku}</td>
+                        <td className="px-3 py-2 font-mono text-[#94A3B8]">{item.sku || '—'}</td>
                         <td className="px-3 py-2 text-right text-[#94A3B8]">{item.quantity}</td>
                         <td className="px-3 py-2 text-right font-mono text-[#DCE4F8]">
                           {formatCurrency(item.totalAmount)}

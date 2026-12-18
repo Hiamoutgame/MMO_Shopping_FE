@@ -1,7 +1,7 @@
 import { QrCode, Wallet } from '@phosphor-icons/react';
 import { cn } from '../../common/libs/cn';
 
-export type OrderPaymentMethod = 'WALLET' | 'QR';
+export type OrderPaymentMethod = 'WALLET' | 'QR' | 'SEPAY_DIRECT';
 
 export interface PaymentMethodBadgeProps {
   method: OrderPaymentMethod;
@@ -14,7 +14,7 @@ export function PaymentMethodBadge({
   compact = false,
   className,
 }: PaymentMethodBadgeProps) {
-  const isQr = method === 'QR';
+  const isQr = method === 'QR' || method === 'SEPAY_DIRECT';
   return (
     <span
       className={cn(

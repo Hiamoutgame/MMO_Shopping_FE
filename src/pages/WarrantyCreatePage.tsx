@@ -45,10 +45,10 @@ function extractAccountsFromOrder(order: OrderDto): SelectableAccountOption[] {
         orderNumber: order.orderNumber,
         orderItemId: item.id,
         productName: item.productName,
-        variantName: item.variantName,
+        variantName: item.variantName ?? 'Tài khoản TikTok',
         accountUsername: username,
         unitPrice: String(item.unitPrice || item.totalAmount),
-        paymentMethod: order.paymentMethod ?? 'WALLET',
+        paymentMethod: order.paymentMethod === 'SEPAY_DIRECT' ? 'QR' : (order.paymentMethod ?? 'WALLET'),
         warrantyExpiresAt: item.warrantyExpiresAt,
       });
     });

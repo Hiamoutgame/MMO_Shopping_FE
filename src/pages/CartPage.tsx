@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShoppingCart } from '@phosphor-icons/react';
+import { ArrowLeft, ShoppingCart, WarningCircle } from '@phosphor-icons/react';
 import { qrCheckoutApi } from '../common/apis/qrCheckoutApi';
 import { shoppingApi } from '../common/apis/shoppingApi';
 import { APP_CONSTANTS } from '../common/const/app';
@@ -21,7 +21,7 @@ import type { OrderPaymentMethod } from '../components/PaymentMethodBadge/Paymen
 export default function CartPage() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const { items, status, load, setQuantity, remove, clear } = useCartStore();
+  const { cartId, items, status, syncWarning, clearSyncWarning, load, remove, clear } = useCartStore();
   const totalItems = useCartStore(selectCartCount);
   const [couponCode, setCouponCode] = useState('');
   const [voucher, setVoucher] = useState<VoucherQuoteDto | null>(null);
@@ -36,10 +36,7 @@ export default function CartPage() {
 
   const idempotencyKeyRef = useRef<string | null>(null);
 
-  const subtotal = items.reduce(
-    (total, item) => total + Number(item.variant?.price ?? 0) * item.quantity,
-    0,
-  );
+  const subtotal = items.reduce((total, item) => total + Number(item.price ?? 0), 0);
   const discountAmount = Number(voucher?.discountAmount ?? 0);
   const finalTotal = voucher ? Number(voucher.totalAmount) : subtotal;
 
@@ -74,7 +71,7 @@ export default function CartPage() {
     }
     setBusy(true);
     try {
-      const result = await shoppingApi.validateVoucher(code);
+      const result = await shoppingApi.validateVoucher(code, cartId ?? undefined);
       setVoucher(result.voucher);
     } catch (error) {
       setCouponError(readApiError(error, 'Mã giảm giá không hợp lệ hoặc đã hết hạn'));
@@ -99,6 +96,7 @@ export default function CartPage() {
     try {
       if (paymentMethod === 'QR') {
         const result = await qrCheckoutApi.createDirectOrder({
+          cartId: cartId ?? undefined,
           email: user?.email ?? '',
           voucherCode: voucher?.code,
           idempotencyKey: idempotencyKeyRef.current,
@@ -109,7 +107,11 @@ export default function CartPage() {
         return;
       }
 
-      const { order } = await shoppingApi.checkout(voucher?.code, idempotencyKeyRef.current);
+      const { order } = await shoppingApi.checkout(
+        voucher?.code,
+        idempotencyKeyRef.current,
+        cartId ?? undefined,
+      );
       idempotencyKeyRef.current = null;
       setShowMethodModal(false);
       void load();
@@ -117,6 +119,9 @@ export default function CartPage() {
     } catch (reason) {
       const error = reason as ApiError;
       if (error.status !== null && error.status < 500) idempotencyKeyRef.current = null;
+      if (error.errorCode === 'INVENTORY_NOT_AVAILABLE') {
+        void load();
+      }
       setNeedsDeposit(error.errorCode === 'INSUFFICIENT_BALANCE');
       setModalError(
         error.errorCode === 'INSUFFICIENT_BALANCE'
@@ -137,12 +142,31 @@ export default function CartPage() {
         </h1>
       </header>
 
+      {syncWarning && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+        >
+          <span className="flex items-center gap-2">
+            <WarningCircle size={18} weight="fill" className="shrink-0 text-amber-300" />
+            <span>{syncWarning}</span>
+          </span>
+          <button
+            type="button"
+            onClick={clearSyncWarning}
+            className="text-xs font-bold underline cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
       {items.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <section className="flex flex-col gap-4 lg:col-span-7">
             <div className="flex items-center justify-between border-b border-sky-300/15 pb-2.5">
               <span className="text-xs font-bold uppercase tracking-wider text-[#9fb0d4]">
-                Danh sách kênh đã chọn ({items.length})
+                Danh sách tài khoản đã chọn ({items.length})
               </span>
               <button
                 type="button"
@@ -159,7 +183,6 @@ export default function CartPage() {
                 key={item.id}
                 item={item}
                 disabled={busy}
-                onQuantityChange={(quantity) => void changeCart(() => setQuantity(item.id, quantity))}
                 onRemove={() => void changeCart(() => remove(item.id))}
               />
             ))}
@@ -182,7 +205,7 @@ export default function CartPage() {
             checkoutError={checkoutError}
             needsDeposit={needsDeposit}
             busy={busy}
-            canCheckout={items.every((item) => item.isAvailable)}
+            canCheckout={items.length > 0 && items.every((item) => item.isPurchasable)}
             onCouponCodeChange={(value) => {
               setCouponCode(value);
               invalidateQuote();

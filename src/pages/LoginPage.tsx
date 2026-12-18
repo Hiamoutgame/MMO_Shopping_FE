@@ -4,6 +4,7 @@ import { readApiError } from '../common/libs/apiError';
 import { safeReturnTo } from '../common/libs/returnTo';
 import { loginSchema } from '../common/libs/validation';
 import { useAuthStore } from '../common/stores/useAuthStore';
+import { useCartStore } from '../common/stores/useCartStore';
 import { identityApi } from '../common/apis/identityApi';
 import { mapAuthAccountToUser } from '../common/mapping/identity';
 import { Button } from '../components/Button/Button';
@@ -45,6 +46,10 @@ export default function LoginPage() {
         refreshToken: tokens.refreshToken,
         expiresIn: tokens.expiresIn,
       });
+
+      if (user.role !== 'admin') {
+        await useCartStore.getState().syncPendingItems();
+      }
 
       const returnTo = safeReturnTo(searchParams.get('returnTo'));
       const defaultRoute =

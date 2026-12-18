@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { qrCheckoutApi } from '../common/apis/qrCheckoutApi';
 import { APP_CONSTANTS } from '../common/const/app';
+import { useCartStore } from '../common/stores/useCartStore';
 import { readApiError } from '../common/libs/apiError';
 import { formatCurrency } from '../common/libs/formatter';
 import type { ApiError } from '../common/models/common';
@@ -105,6 +106,9 @@ export default function OrderQrPaymentPage() {
       if (state === 'SUCCEEDED' || state === 'EXPIRED') {
         qrCheckoutApi.removeStoredDirectCheckout(orderId);
         setStoredQr(null);
+        if (state === 'SUCCEEDED') {
+          void useCartStore.getState().load();
+        }
       } else {
         setStoredQr(qrCheckoutApi.getStoredDirectCheckout(orderId));
       }
@@ -119,7 +123,8 @@ export default function OrderQrPaymentPage() {
     async (isInitial = false) => {
       if (!orderId) return;
       try {
-        const dto = await qrCheckoutApi.getPaymentStatus(orderId);
+        const paymentCode = qrCheckoutApi.getStoredDirectCheckout(orderId)?.paymentCode;
+        const dto = await qrCheckoutApi.getPaymentStatus(orderId, paymentCode);
         syncFromStatus(dto);
       } catch (err) {
         const apiErr = err as Partial<ApiError>;
@@ -137,8 +142,9 @@ export default function OrderQrPaymentPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const paymentCode = qrCheckoutApi.getStoredDirectCheckout(orderId)?.paymentCode;
     qrCheckoutApi
-      .getPaymentStatus(orderId)
+      .getPaymentStatus(orderId, paymentCode)
       .then((dto) => {
         if (cancelled) return;
         syncFromStatus(dto);

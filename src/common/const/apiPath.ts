@@ -14,13 +14,16 @@ export const API_PATHS = {
     LIST: '/products',
     DETAIL: (id: string) => `/products/${id}`,
   },
+  LISTINGS: {
+    LIST: '/listings',
+    DETAIL: (id: string) => `/listings/${id}`,
+  },
   PRODUCT_VIEWS: {
     CREATE: '/product-views',
   },
   CART: {
     GET: '/cart',
     ADD_ITEM: '/cart/items',
-    UPDATE_ITEM: (id: string) => `/cart/items/${id}`,
     REMOVE_ITEM: (id: string) => `/cart/items/${id}`,
   },
   VOUCHERS: {
@@ -139,10 +142,9 @@ export const API_PATHS = {
     PRODUCT_IMAGES: '/admin/product-images',
     PRODUCTS: '/admin/products',
     PRODUCT_DETAIL: (id: string) => `/admin/products/${id}`,
-    PRODUCT_VARIANTS: (id: string) => `/admin/products/${id}/variants`,
-    VARIANT_DETAIL: (id: string) => `/admin/variants/${id}`,
     INVENTORY_ITEMS: '/admin/inventory-items',
     INVENTORY_ITEM_DETAIL: (id: string) => `/admin/inventory-items/${id}`,
+    INVENTORY_ITEM_IMAGES: (id: string) => `/admin/inventory-items/${id}/images`,
     INVENTORY_IMPORT_PREVIEW: '/admin/inventory-items/import/preview',
     INVENTORY_IMPORT: '/admin/inventory-items/import',
     INVENTORY_IMPORT_PRESETS: '/admin/inventory/import-presets',

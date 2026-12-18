@@ -34,7 +34,6 @@ import type {
   CreateInventoryImportPresetRequest,
   CreateInventoryItemRequest,
   CreateProductRequest,
-  CreateVariantRequest,
   CreateVoucherRequest,
   DashboardOverviewDto,
   InventoryBulkImportRequest,
@@ -49,7 +48,6 @@ import type {
   UpdateInventoryImportPresetRequest,
   UpdateInventoryItemRequest,
   UpdateProductRequest,
-  UpdateVariantRequest,
   UpdateVoucherRequest,
 } from '../models/admin';
 import type {
@@ -195,24 +193,6 @@ export const adminCatalogApi = {
   deleteProduct(id: string): Promise<{ deletedAt: string }> {
     return httpClient.delete<{ deletedAt: string }>(API_PATHS.ADMIN.PRODUCT_DETAIL(id));
   },
-
-  createVariant(productId: string, payload: CreateVariantRequest): Promise<{ variant: AdminProductDto['variants'][number] }> {
-    return httpClient.post<{ variant: AdminProductDto['variants'][number] }>(
-      API_PATHS.ADMIN.PRODUCT_VARIANTS(productId),
-      payload,
-    );
-  },
-
-  updateVariant(id: string, payload: UpdateVariantRequest): Promise<{ variant: AdminProductDto['variants'][number] }> {
-    return httpClient.patch<{ variant: AdminProductDto['variants'][number] }>(
-      API_PATHS.ADMIN.VARIANT_DETAIL(id),
-      payload,
-    );
-  },
-
-  deleteVariant(id: string): Promise<{ deletedAt: string }> {
-    return httpClient.delete<{ deletedAt: string }>(API_PATHS.ADMIN.VARIANT_DETAIL(id));
-  },
 };
 
 // ---------------------------------------------------------------------------
@@ -242,6 +222,24 @@ export const adminInventoryApi = {
     return httpClient.patch<{ inventoryItem: AdminInventoryItemDto }>(
       API_PATHS.ADMIN.INVENTORY_ITEM_DETAIL(id),
       payload,
+    );
+  },
+
+  uploadImages(
+    id: string,
+    files: File[],
+  ): Promise<{ inventoryItemId: string; previewImages: string[] }> {
+    const data = new FormData();
+    for (const file of files) {
+      data.append('files', file);
+    }
+    return httpClient.post<{ inventoryItemId: string; previewImages: string[] }>(
+      API_PATHS.ADMIN.INVENTORY_ITEM_IMAGES(id),
+      data,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 30000,
+      },
     );
   },
 

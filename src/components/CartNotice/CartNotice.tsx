@@ -18,8 +18,11 @@ export function CartNotice({ notice }: { notice: Notice | null }) {
     >
       {notice.text}{' '}
       {!isError && (
-        <Link to={APP_CONSTANTS.ROUTES.CART} className="font-bold text-sky-300 hover:underline">
-          Xem giỏ hàng
+        <Link
+          to={notice.actionTo ?? APP_CONSTANTS.ROUTES.CART}
+          className="font-bold text-sky-300 hover:underline"
+        >
+          {notice.actionLabel ?? 'Xem giỏ hàng'}
         </Link>
       )}
     </p>
