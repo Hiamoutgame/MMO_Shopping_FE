@@ -17,6 +17,7 @@ import { formatCurrency } from '../common/libs/formatter';
 import { getCatalogCategoryLabel, getProductStatusLabel } from '../common/libs/productCatalog';
 import { Button } from '../components/Button/Button';
 import { Chip } from '../components/Chip/Chip';
+import { GalaxyPlanetStage } from '../components/GalaxyPlanetStage/GalaxyPlanetStage';
 
 export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
@@ -112,12 +113,7 @@ export default function HomePage() {
           {/* Right Visual Column */}
           <div className="hero-enter hero-enter-delay-2 lg:col-span-6">
             <div className="galaxy-glass overflow-hidden rounded-2xl">
-              <img
-                src="https://picsum.photos/seed/tiktok-creator-workspace/960/640"
-                alt="Không gian sáng tạo nội dung và quản lý kênh TikTok"
-                className="h-[260px] w-full bg-[#070d1f] object-cover sm:h-[320px]"
-                loading="eager"
-              />
+              <GalaxyPlanetStage />
               <div className="grid grid-cols-1 divide-y divide-sky-300/15 border-t border-sky-300/15 bg-[#081024]/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                 <Link
                   to={APP_CONSTANTS.ROUTES.PRODUCTS}
