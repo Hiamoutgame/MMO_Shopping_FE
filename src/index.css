@@ -154,6 +154,35 @@ body {
   }
 }
 
+@keyframes galaxy-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.galaxy-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: galaxy-marquee 24s linear infinite;
+}
+
+.galaxy-planet-ring-text {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  fill: #ffffff;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: rgba(7, 10, 28, 0.82);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .galaxy-glass,
   .galaxy-glass-soft {
@@ -170,6 +199,10 @@ body {
     animation-name: hero-fade-only;
     animation-duration: 240ms;
     animation-delay: 0ms;
+  }
+
+  .galaxy-marquee-track {
+    animation: none;
   }
 
   .card-interactive,
